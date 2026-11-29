@@ -82,6 +82,15 @@ const MAX_WORDS_PER_NODE = 8;
 const ADJACENT_SIMILARITY = 0.5;
 const VETO_KEY = /\.(location|alive)$/;
 
+// Mode "words": the verdict on two expanded nodes, from their event labels and
+// their grown next events. No model.
+function wordsVerdict(a, b) {
+  const overlap = Predicate.futuresOverlap(a.next, b.next);
+  const event = Predicate.similarity(Predicate.stemmedWordsOf(a.label), Predicate.stemmedWordsOf(b.label));
+  const same = (event >= WORDS_SAME_EVENT && overlap.score >= WORDS_THRESHOLD) || overlap.score >= WORDS_ALONE;
+  return { pYes: overlap.score, same, question: "shared words", overlap, event };
+}
+
 const DEFAULTS = {
   depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "futures", prune: false, temperature: DEFAULT_TEMPERATURE,
 };
@@ -302,12 +311,7 @@ async function growGraph({
   const grownFuturesJudge = mode === "futures" && templates.futures
     ? createGrownFuturesJudge({ client, system: templates.futures, signal: internal.signal })
     : mode === "words"
-      ? async ({ a, b }) => {
-        const overlap = Predicate.futuresOverlap(a.next, b.next);
-        const event = Predicate.similarity(Predicate.stemmedWordsOf(a.label), Predicate.stemmedWordsOf(b.label));
-        const same = (event >= WORDS_SAME_EVENT && overlap.score >= WORDS_THRESHOLD) || overlap.score >= WORDS_ALONE;
-        return { pYes: overlap.score, same, question: "shared words", overlap, event };
-      }
+      ? async ({ a, b }) => wordsVerdict(a, b)
       : null;
   const critic = prune ? createCritic({ client, system: templates.critic, signal: internal.signal }) : null;
 
@@ -738,4 +742,5 @@ async function growGraph({
 module.exports = {
   growGraph, proposeAlternatives, parseAlternatives, exprOf, storySoFar, expansionRequest,
   plannedExpansions, mergeMode, DEFAULTS, MERGE_MODES, NEAR_FACTS, MIN_FUTURES, WORDS_THRESHOLD, TOKENS_PER_ALTERNATIVE,
+  wordsVerdict, VETO_KEY, ADJACENT_SIMILARITY,
 };
