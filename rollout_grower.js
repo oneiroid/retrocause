@@ -48,8 +48,22 @@ function sentenceCase(text) {
 
 // The events of a rollout completion. A completion cut at the token limit loses
 // its last line, which is likely a fragment.
+// A line of facts alone ("Flock.alive=no, wolf.location=flock") belongs to the
+// event before it: run 5 wrote some events' changes on a line of their own.
+const FACT_LINE = /^[\w']+\.[\w]+\s*=/;
+
 function parseRollout(content, { truncated = false, maxEvents = DEFAULT_MAX_EVENTS } = {}) {
-  let events = Align.parseTelling(content)
+  const lines = [];
+  Align.parseTelling(content).forEach((e) => {
+    if (!FACT_LINE.test(e.label)) return lines.push(e);
+    const previous = lines.at(-1);
+    if (previous) {
+      previous.state = [previous.state, e.label, e.state].filter(Boolean).join(", ");
+      previous.end = previous.end || e.end;
+    }
+    return null;
+  });
+  let events = lines
     .map((e) => {
       const effects = Facts.formatEffects(Facts.parseEffects(e.state).pairs);
       return { ...e, label: sentenceCase(e.label), state: effects, effects };

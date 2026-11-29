@@ -43,6 +43,13 @@ test("parseRollout stops at the first end and drops a cut last line", () => {
   assert.deepStrictEqual(parseRollout("a one\nb tw", { truncated: true }).map((e) => e.label), ["A one"]);
 });
 
+test("parseRollout folds a line of facts alone into the event before it", () => {
+  const events = parseRollout("The wolf attacks the flock.\nFlock.alive=no, wolf.location=flock\nThe boy runs home. | boy.location=village | end");
+  assert.deepStrictEqual(events.map((e) => e.label), ["The wolf attacks the flock.", "The boy runs home."]);
+  assert.strictEqual(events[0].effects, "flock.alive=no, wolf.location=flock");
+  assert.strictEqual(events[1].end, true);
+});
+
 test("rolloutRequest names the event that just happened after the story so far", () => {
   const r = rolloutRequest(seeds.red, "red_meet", "Red runs away.", TEMPLATES.rollout, 9);
   assert.strictEqual(r.system, "ROLLOUT 9");

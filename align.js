@@ -98,6 +98,13 @@
   // "Wolf greets Red" into "Wolf eats Red" (0.50) and "Woodcutter finds wolf"
   // into "Woodcutter finds the house", because in a three-word event the
   // characters alone carry half the words.
+  // The first word after the subject that is neither an article nor a character.
+  function verbOf(text, entities) {
+    const words = tokens(String(text || "").replace(/'s\b/gi, "")).filter((w) => !ARTICLES.has(w));
+    const rest = words.slice(1).filter((w) => !entities.has(stem(w)));
+    return rest.length ? stem(rest[0]) : "";
+  }
+
   function eventSimilarity(a, b, entities = null) {
     if (negated(a) !== negated(b)) return 0;
     if (subjectOf(a) !== subjectOf(b)) return 0;
@@ -105,6 +112,9 @@
     const wb = eventWords(b);
     const full = MergePredicate.similarity(wa, wb);
     if (!entities || !entities.size) return full;
+    // The verb is the event. Runs 4-5 fused "Wolf enters the house" into "Wolf
+    // tricks Red into entering the house" seven times (0.5): same words, another act.
+    if (verbOf(a, entities) !== verbOf(b, entities)) return 0;
     const pa = new Set([...wa].filter((w) => !entities.has(w)));
     const pb = new Set([...wb].filter((w) => !entities.has(w)));
     return MergePredicate.similarity(pa, pb) >= MIN_PREDICATE_SIMILARITY ? full : 0;
@@ -302,7 +312,7 @@
       });
   }
 
-  const api = { DEFAULTS, eventSimilarity, entityWordsOf, subjectOf, alignTelling, applyAlignment, alignAll, parseTelling, stem };
+  const api = { DEFAULTS, eventSimilarity, entityWordsOf, subjectOf, verbOf, alignTelling, applyAlignment, alignAll, parseTelling, stem };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.StoryDagAlign = api;
 })(typeof window !== "undefined" ? window : globalThis);

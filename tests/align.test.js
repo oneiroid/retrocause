@@ -33,6 +33,7 @@ test("with the story's characters known, the rest of the event must share more t
   assert.equal(Align.eventSimilarity("Wolf greets Red", "Wolf eats Red", entities), 0);
   assert.equal(Align.eventSimilarity("Woodcutter finds wolf", "Woodcutter finds the house", entities), 0);
   assert.equal(Align.eventSimilarity("Woodcutter finds wolf", "The woodcutter finds the wolf", entities), 1);
+  assert.equal(Align.eventSimilarity("Wolf enters the grandmother house", "Wolf tricks Red into entering the house", entities), 0);
 });
 
 test("a retelling of the told story fuses into it and adds nothing", () => {
