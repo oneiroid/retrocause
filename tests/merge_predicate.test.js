@@ -123,3 +123,17 @@ test('mergeProposals: same event in a different world is not worth asking', () =
   };
   assert.deepEqual(mergeProposals(graph, 'root', labelled('new', 'The wolf bites Red', 'The village burns down completely')), []);
 });
+
+test("futuresOverlap: the same next events score high, unrelated ones low, and both sides must be covered", () => {
+  const { futuresOverlap } = require("../merge_predicate.js");
+  const a = ["The wolf rushes to the house", "Red continues toward the house", "Red ignores the wolf and walks past"];
+  const b = ["The wolf rushes to the house and eats her", "Red ignores the wolf and continues to the house", "Red turns back to the path"];
+  const same = futuresOverlap(a, a).score;
+  const alike = futuresOverlap(a, b).score;
+  const apart = futuresOverlap(a, ["The woodcutter chops a tree", "Grandmother bakes bread"]).score;
+  assert.strictEqual(same, 1);
+  assert.ok(alike > 0.35 && alike < 1, String(alike));
+  assert.ok(apart < 0.1, String(apart));
+  // One shared event does not cover a side with three.
+  assert.ok(futuresOverlap(["The wolf rushes to the house"], a).score < alike);
+});
