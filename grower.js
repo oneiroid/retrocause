@@ -164,9 +164,13 @@ function sentenceCase(text) {
 
 const LIST_MARKER = /^[\s*>#-]*(\d+[.)]\s*)?/;
 const FIELD_SEPARATOR = /\s*\|\s*/;
-const END_MARK = /^end\b/i;
+// "over" since 2026-11-29: every line now carries `goes on` or `over`, because a
+// bare optional `| end` was put on the last line of every expansion, 154 of 154
+// in runs R–V. `end` is still read.
+const END_MARK = /^(end|over)\b/i;
 
-// The alternatives in a completion: `event | changes`, or `event | changes | end`,
+// The alternatives in a completion: `event | changes | goes on` or `… | over`
+// (`… | end`, or no third field, from older runs),
 // where changes are `owner.property=value` facts. A second field with no fact in
 // it is read as a prose state (the older format), and the alternative carries no
 // effects. A non-empty line without both fields is a fragment (the tail of a
