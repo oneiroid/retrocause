@@ -20,8 +20,8 @@ function main() {
   const s = manifest.result;
   out.push(`# ${manifest.runId}`, "");
   out.push(`from \`${manifest.traversal.from}\` · depth ${manifest.traversal.depth} · width ${manifest.traversal.width} · beam ${manifest.traversal.beam} · rollouts ${manifest.traversal.rollouts} · cap ${manifest.traversal.maxNodes} · ${manifest.model.modelFile}`, "");
-  out.push("| nodes | tellings | ended | rejoins | skips | fused | back on told | restated | truncated | max depth | s |", "|---|---|---|---|---|---|---|---|---|---|---|");
-  out.push(`| ${s.created} | ${s.tellings} | ${s.endings} | ${s.rejoins} | ${s.skips} | ${s.fused} | ${s.eventsAfterBranch ? Math.round(100 * s.toldFused / s.eventsAfterBranch) : 0}% | ${s.restated} | ${s.truncated} | ${s.maxDepth} | ${Math.round(s.elapsedMs / 1000)} |`, "");
+  out.push("| nodes | tellings | ended | rejoins | skips | fused | back on told | restated | vetoed | truncated | max depth | s |", "|---|---|---|---|---|---|---|---|---|---|---|---|");
+  out.push(`| ${s.created} | ${s.tellings} | ${s.endings} | ${s.rejoins} | ${s.skips} | ${s.fused} | ${s.eventsAfterBranch ? Math.round(100 * s.toldFused / s.eventsAfterBranch) : 0}% | ${s.restated} | ${s.vetoed ?? 0} | ${s.truncated} | ${s.maxDepth} | ${Math.round(s.elapsedMs / 1000)} |`, "");
   if (manifest.pull) {
     out.push("## Pull (share of first-round tellings through the node)", "");
     manifest.pull.slice(0, 20).forEach((p) => out.push(`- ${p.share.toFixed(2)} ${p.told ? "[told] " : ""}${p.label}`));

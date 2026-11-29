@@ -22,7 +22,9 @@
 // The match score is model-free: shared stemmed words (Jaccard), zero when one
 // event is negated or refused and the other is not ("answers" vs "ignores").
 // It is deliberately swappable (`opts.similarity`), so a likelihood score can
-// replace it without touching the alignment.
+// replace it without touching the alignment. `opts.compatible(index, nodeId)`
+// can veto a match on what the words do not show (the rollout grower compares
+// folded facts: where someone is, who is alive, who knows or has what).
 //
 // `alignTelling` only plans; `applyAlignment` writes the plan into the graph.
 // Visits per node are returned, not stored: "how many tellings from X pass
@@ -38,6 +40,8 @@
   const MergePredicate = (typeof require !== "undefined")
     ? require("./merge_predicate.js")
     : root.MergePredicate;
+
+  const MIN_PREDICATE_SIMILARITY = 0.6;
 
   const DEFAULTS = {
     minSimilarity: 0.5,   // shared stemmed words, Jaccard
@@ -81,10 +85,29 @@
     return first ? stem(first) : "";
   }
 
-  function eventSimilarity(a, b) {
+  // Words naming the story's characters, from its `entities` list.
+  function entityWordsOf(graph) {
+    const out = new Set();
+    ((graph && graph.entities) || []).forEach((name) => eventWords(name).forEach((w) => out.add(w)));
+    return out;
+  }
+
+  // Shared words, with two guards and one condition. Zero across negation and
+  // across who acts. And the words that are not characters (the predicate:
+  // verb, object, place) must share more than half: the first model runs fused
+  // "Wolf greets Red" into "Wolf eats Red" (0.50) and "Woodcutter finds wolf"
+  // into "Woodcutter finds the house", because in a three-word event the
+  // characters alone carry half the words.
+  function eventSimilarity(a, b, entities = null) {
     if (negated(a) !== negated(b)) return 0;
     if (subjectOf(a) !== subjectOf(b)) return 0;
-    return MergePredicate.similarity(eventWords(a), eventWords(b));
+    const wa = eventWords(a);
+    const wb = eventWords(b);
+    const full = MergePredicate.similarity(wa, wb);
+    if (!entities || !entities.size) return full;
+    const pa = new Set([...wa].filter((w) => !entities.has(w)));
+    const pb = new Set([...wb].filter((w) => !entities.has(w)));
+    return MergePredicate.similarity(pa, pb) >= MIN_PREDICATE_SIMILARITY ? full : 0;
   }
 
   function childrenOf(graph, id) {
@@ -141,7 +164,7 @@
       near(graph, at, o.maxSkip).forEach(({ id, hop }) => {
         const node = graph.nodes.find((n) => n.id === id);
         const score = o.similarity(telling[j].label, node.label);
-        if (score >= o.minSimilarity && (!best || score > best.score || (score === best.score && hop < best.hop))) {
+        if (score >= o.minSimilarity && o.compatible(j, id) && (!best || score > best.score || (score === best.score && hop < best.hop))) {
           best = { index: j, id, score, hop };
         }
       });
@@ -155,7 +178,8 @@
   // The plan for one telling after `fromId`: a list of steps, each
   // { index, kind: "new" | "fuse", id?, score?, hop?, rejoin? }.
   function alignTelling(graph, fromId, telling, opts = {}) {
-    const o = { ...DEFAULTS, similarity: eventSimilarity, ...opts };
+    const entities = entityWordsOf(graph);
+    const o = { ...DEFAULTS, similarity: (a, b) => eventSimilarity(a, b, entities), compatible: () => true, ...opts };
     const steps = [];
     let cur = fromId;
     let curIsNew = false;
@@ -174,7 +198,7 @@
       graph.nodes.forEach((node) => {
         if (banned.has(node.id)) return;
         const score = o.similarity(telling[i].label, node.label);
-        if (score < o.minSimilarity) return;
+        if (score < o.minSimilarity || !o.compatible(i, node.id)) return;
         const run = runFrom(graph, telling, i, node.id, score, o);
         const endingMatch = last && telling[i].end && isEnding(graph, node);
         if (run.length < o.minRun && !endingMatch) return;
@@ -221,6 +245,7 @@
           label: event.label,
           expr: slug(event.label),
           state: event.state || "",
+          ...(event.effects ? { effects: event.effects } : {}),
           kind: "branch",
           tags: event.end ? ["counterfactual", "ending"] : ["counterfactual"],
           createdBy: "grown",
@@ -277,7 +302,7 @@
       });
   }
 
-  const api = { DEFAULTS, eventSimilarity, subjectOf, alignTelling, applyAlignment, alignAll, parseTelling, stem };
+  const api = { DEFAULTS, eventSimilarity, entityWordsOf, subjectOf, alignTelling, applyAlignment, alignAll, parseTelling, stem };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.StoryDagAlign = api;
 })(typeof window !== "undefined" ? window : globalThis);

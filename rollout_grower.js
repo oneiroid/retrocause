@@ -19,12 +19,13 @@
 const Engine = require("./story_builder_engine.js");
 const Growth = require("./growth.js");
 const Align = require("./align.js");
-const { proposeAlternatives, storySoFar, exprOf } = require("./grower.js");
+const Facts = require("./facts.js");
+const { proposeAlternatives, storySoFar, exprOf, VETO_KEY } = require("./grower.js");
 
 const DEFAULT_ROLLOUTS = 2;
 const DEFAULT_MAX_EVENTS = 12;
-// Generation budget per rollout line; an event line runs to about 15-25 tokens.
-const TOKENS_PER_EVENT = 32;
+// Generation budget per rollout line: an event with its changes runs to about 30-50 tokens.
+const TOKENS_PER_EVENT = 60;
 const TOKENS_PER_ALTERNATIVE = 80;
 const PROGRESS_INTERVAL_MS = 200;
 const PULL_ROWS = 40;
@@ -49,7 +50,10 @@ function sentenceCase(text) {
 // its last line, which is likely a fragment.
 function parseRollout(content, { truncated = false, maxEvents = DEFAULT_MAX_EVENTS } = {}) {
   let events = Align.parseTelling(content)
-    .map((e) => ({ ...e, label: sentenceCase(e.label) }))
+    .map((e) => {
+      const effects = Facts.formatEffects(Facts.parseEffects(e.state).pairs);
+      return { ...e, label: sentenceCase(e.label), state: effects, effects };
+    })
     .filter((e) => /[a-z]/i.test(e.label));
   if (truncated && events.length) events = events.slice(0, -1);
   const endAt = events.findIndex((e) => e.end);
@@ -89,7 +93,7 @@ async function growByRollouts({
   const stats = {
     created: 0, merged: 0, rejoins: 0, skips: 0, fused: 0, toldFused: 0, eventsAfterBranch: 0,
     expansions: 0, branchCalls: 0, rolloutCalls: 0, tellings: 0, endings: 0, openTellings: 0,
-    nullTransitions: 0, restated: 0, malformed: 0, truncated: 0, dropped: 0, tokens: 0, maxDepth: 0, rounds: 0,
+    nullTransitions: 0, restated: 0, vetoed: 0, malformed: 0, truncated: 0, dropped: 0, tokens: 0, maxDepth: 0, rounds: 0,
     elapsedMs: 0, stopped: false,
   };
   const trace = [];
@@ -161,7 +165,28 @@ async function growByRollouts({
     }
     const nodesBefore = graph.nodes.length;
     const edgesBefore = graph.edges.length;
-    const steps = Align.alignTelling(graph, start, telling, alignOpts);
+    // What the words do not show: facts the telling itself stated on the way
+    // (`event | changes`), against a candidate node's folded world. Where someone
+    // is, who is alive, who has or knows what (VETO_KEY, grower.js), stated
+    // differently, vetoes the match. Both events' own changes are applied to both
+    // sides, so only what was true before the event counts. Facts the telling
+    // never stated are unknown, not different: its unstated changes would make
+    // the branch point's world stale.
+    const worlds = Facts.worldsOf(graph);
+    const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+    const own = telling.map((event) => Facts.parseEffects(event.effects).pairs);
+    const stated = [new Map()];
+    own.forEach((pairs, i) => stated.push(Facts.fold(stated[i], pairs)));
+    const compatible = (i, id) => {
+      const mine = own[i];
+      const a = Facts.fold(Facts.fold(stated[i], Facts.effectsOf(byId.get(id))), mine);
+      const b = Facts.fold(worlds.get(id) || new Map(), mine);
+      const vetoed = Facts.worldDiff(a, b)
+        .some((d) => VETO_KEY.test(d.key) && d.a !== undefined && d.b !== undefined);
+      if (vetoed) stats.vetoed += 1;
+      return !vetoed;
+    };
+    const steps = Align.alignTelling(graph, start, telling, { ...alignOpts, compatible });
     const applied = Align.applyAlignment(graph, start, telling, steps, { runId });
     record.steps = steps.map((s) => ({ event: telling[s.index].label, kind: s.kind, ...(s.id ? { into: s.id, score: +s.score.toFixed(2), rejoin: s.rejoin } : {}) }));
 
@@ -235,7 +260,7 @@ async function growByRollouts({
         stats.nullTransitions += 1;
         return;
       }
-      const first = { label: alternative.label, state: alternative.state || "", end: !!alternative.ending };
+      const first = { label: alternative.label, state: alternative.state || "", effects: alternative.effects || "", end: !!alternative.ending };
       let altNode = null;
       if (first.end) {
         const placed = place(pointId, [first], { round, order: a, record: { from: pointId, kind: "ending" }, fromAlternative: true });

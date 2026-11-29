@@ -28,6 +28,13 @@ test("similarity is zero across negation and across who acts", () => {
   assert.equal(Align.eventSimilarity("A woodcutter hears the snoring and goes in", "The woodcutter hears the snoring and goes in"), 1);
 });
 
+test("with the story's characters known, the rest of the event must share more than half its words", () => {
+  const entities = Align.entityWordsOf(seeds.red);
+  assert.equal(Align.eventSimilarity("Wolf greets Red", "Wolf eats Red", entities), 0);
+  assert.equal(Align.eventSimilarity("Woodcutter finds wolf", "Woodcutter finds the house", entities), 0);
+  assert.equal(Align.eventSimilarity("Woodcutter finds wolf", "The woodcutter finds the wolf", entities), 1);
+});
+
 test("a retelling of the told story fuses into it and adds nothing", () => {
   const g = redGraph();
   const f = byName("retelling of the told story");
@@ -75,11 +82,12 @@ test("alignAll: later tellings see earlier ones; visits count the pull of each n
   const { results, visits } = Align.alignAll(g, null, tellings);
   assert.equal(results.length, fixtures.length);
   assert.equal(Engine.validateGraph(g).errors.length, 0);
-  // Of the three tellings from red_meet, two pass through the grandmother being swallowed.
+  // Of the three tellings from red_meet, one passes through the grandmother being
+  // swallowed under those words; the paraphrase says "eats" and is not counted.
   const fromMeet = results.filter((r) => r.from === "red_meet");
   assert.equal(fromMeet.length, 3);
-  assert.equal(fromMeet.filter((r) => r.path.includes("red_eat_grandmother")).length, 2);
-  assert.ok(visits.get("red_eat_grandmother") >= 3);
+  assert.equal(fromMeet.filter((r) => r.path.includes("red_eat_grandmother")).length, 1);
+  assert.equal(visits.get("red_eat_grandmother"), 2);
 });
 
 test("known limit: word overlap misses a paraphrased route, which then rejoins later", () => {
@@ -88,7 +96,9 @@ test("known limit: word overlap misses a paraphrased route, which then rejoins l
     .map((name) => ({ from: "red_meet", events: byName(name).events }));
   const { results } = Align.alignAll(g, null, tellings);
   // Ideal: 0 new nodes for the paraphrase. Word overlap sees "runs ahead" and
-  // "reaches first" as different, so it adds 3 and rejoins at the swallowing.
-  assert.equal(results[1].created, 3);
+  // "reaches first", "eats" and "swallows", as different, so it adds 4 and
+  // rejoins where the words agree again, at the wolf taking her place in the bed.
+  assert.equal(results[1].created, 4);
   assert.equal(results[1].rejoins, 1);
+  assert.equal(results[1].steps.find((s) => s.rejoin).id, "red_disguise");
 });

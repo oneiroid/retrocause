@@ -86,3 +86,21 @@ test("later rounds branch from new events, and the node cap holds", async () => 
   assert.strictEqual(client.calls.branch, 3);
   assert.ok(stats.created <= 12 + 3, `created ${stats.created}`);
 });
+
+test("a telling whose own facts contradict a node's world does not fuse into it", async () => {
+  // The rollout states the grandmother was eaten before the told house scene;
+  // the told node where the wolf reaches the house has her at home.
+  const client = {
+    async chat({ system }) {
+      const content = system.startsWith("BRANCH")
+        ? "The wolf eats the grandmother in the woods. | grandmother.location=inside_wolf"
+        : ["The wolf reaches the house first. | wolf.location=grandmother_house", "The wolf pretends to be Red at the door. | grandmother.door=open", "Red runs home. | end"].join("\n");
+      return { content, finishReason: "stop" };
+    },
+  };
+  const { graph, stats } = await growByRollouts({
+    graph: seeds.red, from: "red_meet", client, templates: TEMPLATES, depth: 1, width: 1, rollouts: 1, concurrency: 2,
+  });
+  assert.ok(stats.vetoed > 0);
+  assert.ok(!graph.edges.some((e) => e.to === "red_grandma" && e.type === "rejoins"));
+});
