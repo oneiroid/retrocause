@@ -57,6 +57,23 @@ to its own graph as the event arrives. `./run.sh` starts everything.
    differently. Loosening the two-fact filter brought false folds back at half the
    rate (NOTES, runs L–Q offline), so recall stays where it is.
 
+   Mode `rollout` (`rollout_grower.js`, `align.js`) grows differently. From each
+   branch point one expansion writes `width` alternatives, and `rollouts` calls per
+   alternative tell the story from there to its end (`prompts/rollout.chat.txt`,
+   `event | changes` per line, at most 12 lines, `| end` on a finished story). Each
+   telling is placed by alignment: a run of at least two consecutive events matching
+   existing nodes, each a child or grandchild of the one before, is fused into them,
+   a `rejoins` edge when the run starts off the telling's own branch; a matching
+   ending fuses alone; the rest are new nodes. Events match by shared words with
+   the same subject, the same verb, no negation on one side only, and more than half
+   of their non-character words shared. A match is vetoed when facts the telling
+   itself stated contradict the candidate's world on a situation fact. No model
+   judge. `depth` counts rounds; each next round branches from the earliest new
+   events of the last, `beam` of them. The manifest carries `pull`: the share of the
+   first round's tellings that pass through each node. `tools/rollout_report.js`
+   prints a run for reading. Identity by a run of shared future (INTUITIONS §5),
+   with the futures sampled whole instead of one step at a time (NOTES, runs 1–5).
+
    Mode `routes` is the earlier judge: lookalikes by shared event words, then "have A
    and B reached the same point?" over both routes. It refuses different routes into
    one situation by design, and is kept for comparison. Mode `off` grows a tree.
@@ -75,7 +92,8 @@ to its own graph as the event arrives. `./run.sh` starts everything.
 | Beam | Most expansions at each depth. Lower reaches deeper for the same cost: depth 10 at width 3 is 70 calls at beam 8, 29524 without one |
 | Max nodes | Run budget, up to 1000 |
 | Temp | Sampling temperature for expansions |
-| Merge | `facts` (same world, then the future judge), `futures` (judged on grown children), `routes` (the route judge), `off` |
+| Merge | `words` (default), `facts` (same world, then the future judge), `futures` (judged on grown children), `routes` (the route judge), `rollout` (tellings to the end, aligned), `off` |
+| Rollouts | Mode `rollout` only: tellings per alternative |
 | Prune bad branches | The critic, above |
 
 ## Serving

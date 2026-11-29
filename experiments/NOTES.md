@@ -432,3 +432,54 @@ wolf outside). Nothing near the bar was wrongly refused but one miss by design:
 Precision is clean and recall is low, about 0.7 folds per 150-node run. Over N–T:
 12 folds, 7 true, 4 plausible, 1 false. The lever left is budget (more expanded
 nodes, so more same-event pairs), not looser rules.
+
+### Runs 1–5 (2026-11-29): merge mode `rollout`, tellings to the end aligned
+
+A different way to grow, not another merge rule (design write-up:
+https://claude.ai/artifact/FHyUxRwRvpzc5XsTUUrVy1). From a branch point, one
+expansion writes `width` alternatives and each is told to the end of the story in
+one call; tellings are placed by alignment (`align.js`): a run of ≥ 2 consecutive
+matching events fuses, off its own branch it is a `rejoins` edge, an ending fuses
+alone. No model judge. Reports with every telling and rejoin:
+`experiments/rollout/run*.md`. Depth 3 = rounds, width 3, beam 4, rollouts 2,
+cap 150, all on the laptop.
+
+| run | commit | from | nodes | tellings / ended | rejoins | vetoed | max depth | time |
+|---|---|---|---|---|---|---|---|---|
+| 1 run_33a2db2aa5224ea8 | `4346d18` | red_meet, 1 round, width 4 | 25 | 7 / 1 | 5 | — | 7 | 9 s |
+| 2 run_752f939c2de1a6a2 | `4346d18` | red_woods | 121 | 51 / 3 | 50 | — | 9 | 53 s |
+| 3 run_c58898fc54cc44da | `4346d18` | cw_watch | 84 | 51 / 3 | 37 | — | 10 | 46 s |
+| 4 run_5fdbad99cc600e83 | `463f4bd` | red_woods | 154 | 33 / 31 | 27 | 109 | 15 | 87 s |
+| 5 run_452617fd6ebb148b | `463f4bd` | cw_watch | 150 | 34 / 27 | 11 | 56 | 10 | 74 s |
+
+**Runs 1–3, first prompt.** Rollouts came back telegraphic ("Wolf eats
+grandmother"), 48 of 51 never marked an end, and none returned to the told
+story's wording. Of run 2's first 27 rejoins, read by Claude: 4 true, 8 plausible,
+15 false. Nearly all false ones were one event matched to another with the same
+characters and a different act: "Wolf greets Red" into "Wolf eats Red" (0.50),
+"Woodcutter finds wolf" into "Woodcutter finds the house". Three-word events give
+the characters half the words.
+
+**Changed (`463f4bd`).** The non-character words of two events must share more
+than half; rollout lines are `event | changes`, and a match is vetoed when facts
+the telling itself stated contradict the candidate's folded world on a situation
+fact (VETO_KEY from the `words` work), both events' own changes applied to both
+sides; the prompt asks for full sentences with a three-line example and `| end`.
+
+**Runs 4–5.** Tellings now end (58 of 67) and reach depth 15. Run 4, read by
+Claude: of 19 rejoins by a run of ≥ 2, 7 true, 5 plausible, 7 false, plus 8 ending
+fusions. All 7 false came through one event match, "Wolf enters the house" into
+"Wolf tricks Red into entering the house": same words, another act. Run 5: 6
+rejoins by a run, 2 true, 4 plausible, 0 false; 3 more were fact lines the model
+wrote on their own line and the parser took for events; no cry fused with
+another (the recurrence held). Back on the told story: 2% and 0%. The rollouts
+rarely use the seed's wording ("swallows" vs "eats"), so convergence lands on
+grown nodes, not told ones.
+
+**Changed after this.** The verb must match (first word after the subject that is
+not a character); offline on runs 4–5 this removes exactly the 5 distinct false
+pairs and no other fused pair. A line of facts alone joins the event before it.
+
+Against `words` (R–T: about 0.7 folds per 150-node run, 1 false in 12 over N–T),
+rollout gives an order of magnitude more convergence per run, at a precision
+that is projected, not yet measured, to be similar once the verb rule is in.
