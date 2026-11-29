@@ -448,3 +448,13 @@ The misses left are one act in other words ("stops to pick a flower" / "deviates
 from the path"), which only a synonym-aware event match would catch. Endings are
 18 % of nodes in both. Over N–V on the current picker: 18 folds, 12 true, 5
 plausible, 1 false (Claude-read).
+
+### Offline: one act in other words, matched by its own changes? No (2026-11-29)
+
+Tried at `e221bbf`, reverted: two events counted as one when the facts each wrote
+were alike (Jaccard ≥ 0.5). On L–V under the current prefilter it added 4 folds,
+1 true and 3 false (Claude-read). A node's own changes are one or two facts, mostly
+location and on_path, so equal changes say "Red is in the woods", not "the same
+event". It did not recover the misses it was meant for ("stops to pick a flower" /
+"deviates from the path"). If it is tried again: at least 3 changes per side, one
+of them not location, on_path, tempted, delayed or suspicious.
