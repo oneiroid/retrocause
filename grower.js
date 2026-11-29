@@ -91,26 +91,11 @@ const VETO_KEY = /\.(location|alive|door|disguised|owner|has[a-z_]*|knows[a-z_]*
 
 // Mode "words": the verdict on two expanded nodes, from their event labels and
 // their grown next events. No model.
-// With `byChanges`, two events also count as one when their own changes (the
-// facts each one wrote) are alike: "Red stops to pick a flower" and "Red deviates
-// from the path" share no words but may both write red.on_path=no.
-function wordsVerdict(a, b, { byChanges = false } = {}) {
+function wordsVerdict(a, b) {
   const overlap = Predicate.futuresOverlap(a.next, b.next);
-  const words = Predicate.similarity(Predicate.stemmedWordsOf(a.label), Predicate.stemmedWordsOf(b.label));
-  const changes = byChanges ? changesSimilarity(a.changes, b.changes) : 0;
-  const event = Math.max(words, changes);
+  const event = Predicate.similarity(Predicate.stemmedWordsOf(a.label), Predicate.stemmedWordsOf(b.label));
   const same = (event >= WORDS_SAME_EVENT && overlap.score >= WORDS_THRESHOLD) || overlap.score >= WORDS_ALONE;
-  return { pYes: overlap.score, same, question: "shared words", overlap, event, words, changes };
-}
-
-// Jaccard of two events' own `owner.property=value` changes; 0 when either is empty.
-function changesSimilarity(a, b) {
-  const set = (text) => new Set(Facts.parseEffects(text).pairs.map(([k, v]) => `${k}=${v}`));
-  const x = set(a);
-  const y = set(b);
-  if (!x.size || !y.size) return 0;
-  const shared = [...x].filter((f) => y.has(f)).length;
-  return shared / (x.size + y.size - shared);
+  return { pYes: overlap.score, same, question: "shared words", overlap, event };
 }
 
 const DEFAULTS = {

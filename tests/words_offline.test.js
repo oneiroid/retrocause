@@ -38,21 +38,3 @@ test("words_offline: a location both sides state differently is never admitted",
   };
   assert.strictEqual(analyse(graph).length, 0);
 });
-
-test("words_offline: alike changes make two differently worded events one", () => {
-  const graph = {
-    nodes: [
-      n("r", "Red enters the woods"),
-      n("a", "Red stops to pick a flower", "red.on_path=no"),
-      n("b", "Red deviates from the path", "red.on_path=no"),
-      n("a1", "The wolf finds Red"), n("a2", "A woodcutter sees Red"),
-      n("b1", "The wolf finds Red"), n("b2", "Red meets the woodcutter"),
-    ],
-    edges: [e("r", "a"), e("r", "b"), e("a", "a1"), e("a", "a2"), e("b", "b1"), e("b", "b2")],
-  };
-  const [plain] = analyse(graph);
-  assert.ok(!plain.verdict.same);
-  const [p] = analyse(graph, { byChanges: true });
-  assert.strictEqual(p.verdict.changes, 1);
-  assert.ok(p.verdict.same);
-});
