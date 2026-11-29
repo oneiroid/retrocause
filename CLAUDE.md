@@ -58,7 +58,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 - The weights and llama.cpp builds live outside this repo, in the sibling
   `llmfinetune` workspace.
 - **Lab panel** (right side of the page), from the selected node: **Grow** (depth, width,
-  beam, max nodes, temperature, merge mode (same futures by words / same futures / same world / same route / off), prune; nodes land live, with a progress bar,
+  beam, max nodes, temperature, merge mode (same futures by words / same futures / same world / same route / rollouts to the end / off), rollouts, prune; nodes land live, with a progress bar,
   what each slot is writing, Stop, Undo), **Propose only** (one expansion listed, add
   the ones you want), **Recorded runs**, and **Prompts** (every prompt and completion,
   a no-model preview, the templates). The toolbar's **Layered** view turns on by itself
@@ -79,14 +79,18 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `seeds.js` | Seed story DAGs (nodes + edges). One node = one event; `state` is world state (the model reads it), written as positive facts because models imitate it; `reading` is the authored gloss (no prompt includes it). Each story carries an `entities` character list, shown to the model |
 | `llm_client.js` | llama-server transport over `/v1/chat/completions`: streamed `chat`, `yesProbability` from first-token logprobs. Thinking off, prompt cache on. **Node-only** — never loaded by the page |
 | `grower.js` | The traversal: a concurrent work queue over the server's slots, one model call per expansion writing `width` alternatives, `parseAlternatives` for its `event \| changes \| end` lines, merge (`futures` / `words` / `facts` / `routes` / `off`) and prune decisions, events for the Lab. Node-only |
+| `align.js` | Rollout alignment: `alignTelling` places a telling (one event per line) after a node, fusing runs of ≥ 2 consecutive matching events into existing nodes (a `rejoins` edge when off its own branch), `applyAlignment` writes it, `alignAll` counts visits (pull). `eventSimilarity`: shared words, same subject and verb, no one-sided negation. Dual-mode, no model |
+| `rollout_grower.js` | Merge mode `rollout`: rounds of branch + rollouts to the end, every telling placed by `align.js`, a fact veto on situation facts the telling states, `pull` in the result. Node-only |
 | `judges.js` | The model's checks. `createFutureJudge`: can the same things happen next? Shared facts plus each side's own, no routes (merge mode `facts`). `createGrownFuturesJudge`: both nodes expanded, could each one's next events follow the other (mode `futures`). `createJudge`: same point in the story? Both routes from where they part (mode `routes`). Both P(yes) ≥ `SAME_THRESHOLD`. `createCritic`: marks alternatives contradictory, static or off-story. Node-only |
 | `prompts/branch.chat.txt` | Expansion system prompt (`{{width}}`) |
 | `prompts/future.chat.txt` | Future judge system prompt (mode `facts`), with worked examples |
 | `prompts/futures.chat.txt` | Grown-futures judge (mode `futures`): could each one's found next events follow the other? |
 | `prompts/same.chat.txt` | Route judge system prompt (mode `routes`), with two worked examples |
 | `prompts/critic.chat.txt` | Critic system prompt |
+| `prompts/rollout.chat.txt` | Rollout prompt (mode `rollout`): the rest of the story, `event \| changes` per line (`{{maxEvents}}`) |
 | `tools/grow.js` | `runGrow`: one recorded run to `runs/<runId>/` (graph, manifest, trace), shared by the bridge and the CLI |
 | `tools/grow_server.js` | `npm run grow:serve` — loopback bridge (:8081) behind the Lab panel. `/grow` and `/propose` stream NDJSON; closing the request stops the run. Also `/health`, `/prompt`, `/prompts`, `/runs`, `/runs/:id` |
+| `tools/rollout_report.js` | `node tools/rollout_report.js runs/<runId>`: a rollout run as markdown (counters, pull, every rejoin with its run, every telling) |
 | `tools/words_offline.js` | Which further folds mode `words` would make in a finished run under looser facts prefilters; no model |
 | `tools/serve_model.sh` | Starts `llama-server` with the grower's flags (16 slots, shared context) |
 | `tools/lab.sh`, `run.sh` | One command for the model server, the bridge and the page |

@@ -52,7 +52,8 @@ const PATH_HEAD_EVENTS = 5;
 // other. "off": a plain tree.
 // "words": as "futures", with no model: the two sets of next events are compared
 // by shared words (Predicate.futuresOverlap), folded at WORDS_THRESHOLD.
-const MERGE_MODES = ["facts", "futures", "words", "routes", "off"];
+// "rollout" is not handled here: tools/grow.js hands it to rollout_grower.js.
+const MERGE_MODES = ["facts", "futures", "words", "routes", "off", "rollout"];
 // When "words" folds. Runs L, M (2026-11-29, 60 comparisons, read by Claude): the
 // futures overlap alone is one mixed band, 0.37–0.53, for true and false folds
 // alike; what separates them is whether A and B are the same event. So: the same

@@ -5,7 +5,7 @@
 //   npm run grow:serve            # needs ./tools/serve_model.sh running
 //
 //   GET  /health   → { ok, model, modelFile, slots }
-//   POST /grow     { graph, from, depth?, width?, beam?, maxNodes?, merge? (facts|routes|off), prune?, temperature? }
+//   POST /grow     { graph, from, depth?, width?, beam?, maxNodes?, merge? (futures|words|facts|routes|off|rollout), prune?, temperature?, rollouts?, maxEvents? }
 //                  → NDJSON: start, then node | merge | pruned | expansion | progress
 //                    as they happen, then done { runId, graph, stats, validation }
 //                    or error { error, runId?, graph?, stats? }.
@@ -30,6 +30,7 @@ const REPO = path.join(__dirname, "..");
 const Engine = require(path.join(REPO, "story_builder_engine.js"));
 const { createClient } = require(path.join(REPO, "llm_client.js"));
 const { proposeAlternatives, expansionRequest, mergeMode, DEFAULTS } = require(path.join(REPO, "grower.js"));
+const { DEFAULT_ROLLOUTS, DEFAULT_MAX_EVENTS } = require(path.join(REPO, "rollout_grower.js"));
 const {
   runGrow, loadTemplates, serverInfo, sha256, PROMPT_DIR, GRAPH_FILE, MANIFEST_FILE, TRACE_FILE,
 } = require(path.join(REPO, "tools", "grow.js"));
@@ -37,6 +38,8 @@ const {
 const DEFAULT_PORT = 8081;
 // A click should not be able to queue a night of generation by a typo.
 const MAX_UI_NODES = 1000;
+const MAX_ROLLOUTS = 8;
+const MAX_ROLLOUT_EVENTS = 30;
 const RUN_ID_PATTERN = /^run_[0-9a-f]+$/;
 
 const CORS_HEADERS = {
@@ -78,6 +81,9 @@ function growParams(body) {
     merge: mergeMode(body.merge === undefined ? DEFAULTS.merge : body.merge),
     prune: body.prune === undefined ? DEFAULTS.prune : !!body.prune,
     temperature: positiveNumber(body.temperature, DEFAULTS.temperature),
+    // Rollout mode only: tellings per alternative, and events per telling.
+    rollouts: Math.min(positiveInt(body.rollouts, DEFAULT_ROLLOUTS), MAX_ROLLOUTS),
+    maxEvents: Math.min(positiveInt(body.maxEvents, DEFAULT_MAX_EVENTS), MAX_ROLLOUT_EVENTS),
   };
 }
 
