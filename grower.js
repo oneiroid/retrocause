@@ -479,6 +479,7 @@ async function growGraph({
     }
 
     const { node: created, edge } = Growth.attach(graph, { from: sourceId, node, type: "choice" });
+    if (grownFuturesJudge) routeLabels.set(created.id, [...routeOf(sourceId), created.label]);
     worlds.set(created.id, key ? world : sourceWorld);
     if (key) indexWorld(created);
     stats.created += 1;
@@ -498,8 +499,18 @@ async function growGraph({
       .map((e) => graph.nodes.find((n) => n.id === e.to))
       .filter((n) => n && !seen.has(Ids.normalizedContent(n.label)) && seen.add(Ids.normalizedContent(n.label)));
   };
-  const pastOf = (id) => Engine.ancestorPath(graph, id).slice(0, -1).slice(-FUTURES_PAST_EVENTS)
-    .map((pid) => (graph.nodes.find((n) => n.id === pid) || {}).label).filter(Boolean);
+  // Each node's own route as it was when the node was made. Read off the graph
+  // after a fold, a node's route runs through the survivor and shows the
+  // survivor's past, not its own (found on 2026-11-29 in three judged pairs).
+  const routeLabels = new Map();
+  const routeOf = (id) => {
+    if (!routeLabels.has(id)) {
+      routeLabels.set(id, Engine.ancestorPath(graph, id)
+        .map((pid) => (graph.nodes.find((n) => n.id === pid) || {}).label).filter(Boolean));
+    }
+    return routeLabels.get(id);
+  };
+  const pastOf = (id) => routeOf(id).slice(0, -1).slice(-FUTURES_PAST_EVENTS);
   const descendantsOf = (id) => {
     const seen = new Set([id]);
     for (let frontier = [id]; frontier.length;) {
@@ -537,11 +548,12 @@ async function growGraph({
       if (kids.length < MIN_FUTURES) continue;
       const diff = Facts.worldDiff(xWorld, worlds.get(y.id) || new Map());
       if (diff.length > NEAR_FACTS) continue;
-      // Where someone is, and whether they are alive, veto a fold when both
-      // sides state it and differ: the remaining false folds of runs L, M were
-      // one event in two situations (the wolf already inside the house or not),
-      // which neither event words nor next-event words can see.
-      if (diff.some((d) => VETO_KEY.test(d.key) && d.a !== undefined && d.b !== undefined)) continue;
+      // Where someone is, and whether they are alive, veto a fold when the two
+      // sides differ on it, one side silent included: the remaining false folds of
+      // runs L, M were one event in two situations (the wolf already inside the
+      // house, or not yet placed anywhere), which neither event words nor
+      // next-event words can see.
+      if (diff.some((d) => VETO_KEY.test(d.key))) continue;
       // A step next to x on another branch, by event words, not exact labels:
       // exact matching let "tells wolf about grandmother's location" past
       // "tells wolf about grandmother" (runs J, K).
