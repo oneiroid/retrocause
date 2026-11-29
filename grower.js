@@ -59,9 +59,12 @@ const MERGE_MODES = ["facts", "futures", "words", "routes", "off"];
 // event (label words ≥ WORDS_SAME_EVENT) with futures overlap ≥ WORDS_THRESHOLD,
 // or futures overlap ≥ WORDS_ALONE whatever the events (an order swap: "the wolf
 // disguises himself" then "Red reaches the house", or the other way round).
+// WORDS_ALONE was 0.6 until the offline check of runs L–Q (tools/words_offline.js):
+// of 9 overlap-alone folds at 0.60–0.80 none was true and 6 were false; the one
+// true live fold on overlap alone (P1) was at 0.83.
 const WORDS_THRESHOLD = 0.35;
 const WORDS_SAME_EVENT = 0.5;
-const WORDS_ALONE = 0.6;
+const WORDS_ALONE = 0.8;
 // Two, so a fact renamed on the way (a.scared=yes against a.afraid=yes) is near.
 const NEAR_FACTS = 2;
 // Mode "futures": the fewest distinct next events each side must have before
@@ -80,7 +83,11 @@ const MAX_WORDS_PER_NODE = 8;
 // 0.6 let "Red tells wolf her grandmother lives nearby" past "Red tells wolf
 // about grandmother" (0.57, run M).
 const ADJACENT_SIMILARITY = 0.5;
-const VETO_KEY = /\.(location|alive)$/;
+// Facts that decide a situation: where someone is, whether they live, what they
+// have or know, whether a door is open or a disguise on. Stated differently on
+// both sides, one vetoes a fold. Location and alive only until the offline check
+// of runs L–Q, where has_basket yes/no let two "Red picks a flower" fold.
+const VETO_KEY = /\.(location|alive|door|disguised|owner|has[a-z_]*|knows[a-z_]*)$/;
 
 // Mode "words": the verdict on two expanded nodes, from their event labels and
 // their grown next events. No model.
@@ -92,7 +99,7 @@ function wordsVerdict(a, b) {
 }
 
 const DEFAULTS = {
-  depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "futures", prune: false, temperature: DEFAULT_TEMPERATURE,
+  depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "words", prune: false, temperature: DEFAULT_TEMPERATURE,
 };
 
 // `true` and `false` from older callers: on is "facts".
