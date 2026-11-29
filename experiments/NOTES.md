@@ -415,3 +415,20 @@ default: 10 folds at 1 false in O–Q against `futures`' 1 fold in 85 judge call
 0.82; a model veto asking about event history removed 2 of the words decision's 4
 false merges on all 40 pairs but also a true one. What stays wrong is latent state,
 a situation one side does not state; neither words nor this model see it.
+
+### Runs R–T (2026-11-29, `744a57c`): `words` as the default
+
+Same command, no `--merge` flag (manifest: mergeMode words).
+
+| run | comparisons | folds | true / plausible / false | time |
+|---|---|---|---|---|
+| R run_b27f6f4f41784cb9 | 30 | 2 | 2 / 0 / 0 | 70 s |
+| S run_73c287e8e5770a8e | 26 | 0 | — | 63 s |
+| T run_29d68f7f5f53124d | 10 | 0 | — | 62 s |
+
+Both folds true (one meeting told two ways; two routes into Red at the door with the
+wolf outside). Nothing near the bar was wrongly refused but one miss by design:
+"Red ignores the warning" and "Red deviates from the path" share no event words.
+Precision is clean and recall is low, about 0.7 folds per 150-node run. Over N–T:
+12 folds, 7 true, 4 plausible, 1 false. The lever left is budget (more expanded
+nodes, so more same-event pairs), not looser rules.
