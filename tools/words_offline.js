@@ -9,7 +9,10 @@
 // folds a looser prefilter would add. Each variant counts the pairs it admits
 // and the ones that fold; --list <variant> prints those folds for reading.
 //
-//   node tools/words_offline.js runs/run_a runs/run_b [--list situation]
+// --changes also counts two events as one when their own changes are alike, and
+// lists the folds that adds under the current prefilter.
+//
+//   node tools/words_offline.js runs/run_a runs/run_b [--list situation] [--changes]
 
 "use strict";
 
@@ -34,7 +37,7 @@ const VARIANTS = {
   none: () => true,
 };
 
-function analyse(graph) {
+function analyse(graph, { byChanges = false } = {}) {
   const worlds = Facts.worldsOf(graph);
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const out = new Map();
@@ -78,11 +81,12 @@ function analyse(graph) {
       if (near(step(y.label), xKids) || near(step(x.label), yKids)) continue;
       const diff = Facts.worldDiff(worlds.get(x.id) || new Map(), worlds.get(y.id) || new Map());
       if (diff.some((d) => VETO_KEY.test(d.key) && d.a !== undefined && d.b !== undefined)) continue;
-      const verdict = wordsVerdict({ label: x.label, next: xKids }, { label: y.label, next: yKids });
+      const verdict = wordsVerdict({ label: x.label, next: xKids, changes: x.effects }, { label: y.label, next: yKids, changes: y.effects }, { byChanges });
+      const plain = byChanges ? wordsVerdict({ label: x.label, next: xKids }, { label: y.label, next: yKids }) : verdict;
       pairs.push({
-        diff, verdict,
-        a: { id: x.id, label: x.label, after: parentLabel(x.id), next: xKids },
-        b: { id: y.id, label: y.label, after: parentLabel(y.id), next: yKids },
+        diff, verdict, plain,
+        a: { id: x.id, label: x.label, effects: x.effects || "", after: parentLabel(x.id), next: xKids },
+        b: { id: y.id, label: y.label, effects: y.effects || "", after: parentLabel(y.id), next: yKids },
       });
     }
   }
@@ -92,10 +96,21 @@ function analyse(graph) {
 function main(argv) {
   const listAt = argv.indexOf("--list");
   const list = listAt >= 0 ? argv[listAt + 1] : null;
+  const byChanges = argv.includes("--changes");
   const dirs = argv.filter((a, i) => !a.startsWith("--") && !(listAt >= 0 && i === listAt + 1));
   for (const dir of dirs) {
     const graph = JSON.parse(fs.readFileSync(path.join(dir, "grown_graph.json"), "utf8"));
-    const pairs = analyse(graph);
+    const pairs = analyse(graph, { byChanges });
+    if (byChanges) {
+      const added = pairs.filter((p) => VARIANTS.current(p.diff) && p.verdict.same && !p.plain.same);
+      console.log(`${path.basename(dir)}: ${added.length} more folds by alike changes under the current prefilter`);
+      added.forEach((p, k) => {
+        console.log(`  ${k + 1}. words ${p.verdict.words.toFixed(2)}, changes ${p.verdict.changes.toFixed(2)}, overlap ${p.verdict.overlap.score.toFixed(2)}`);
+        console.log(`     A: ${p.a.label} | ${p.a.effects}  (after: ${p.a.after})  → ${p.a.next.join("; ")}`);
+        console.log(`     B: ${p.b.label} | ${p.b.effects}  (after: ${p.b.after})  → ${p.b.next.join("; ")}`);
+      });
+      continue;
+    }
     const counts = Object.entries(VARIANTS).map(([name, admit]) => {
       const admitted = pairs.filter((p) => admit(p.diff));
       return `${name} ${admitted.length}/${admitted.filter((p) => p.verdict.same).length}`;
