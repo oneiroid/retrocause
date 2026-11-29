@@ -433,6 +433,32 @@ Precision is clean and recall is low, about 0.7 folds per 150-node run. Over N�
 12 folds, 7 true, 4 plausible, 1 false. The lever left is budget (more expanded
 nodes, so more same-event pairs), not looser rules.
 
+### Runs U, V (2026-11-29, `1d9c025`): breadth pays, depth does not
+
+| run | depth / beam / cap | nodes | comparisons | folds | true / plausible / false | convergent | time |
+|---|---|---|---|---|---|---|---|
+| U run_8ecd3b9a72e1d17c | 10 / 12 / 300 | 259 | 54 | 6 | 5 / 1 / 0 | 5 | 108 s |
+| V run_2662a7131ce1412d | 14 / 6 / 250 | 207 | 19 | 0 | — | 0 | 111 s |
+
+Both ran out of beam before the cap. U's folds include two convergences of
+different routes into one situation (the wolf at the house, Red at the door, the
+wolf not yet inside), the yield the project is after. V reached depth 14 and folded
+nothing: with 6 expansions per level the same event seldom recurs within reach.
+The misses left are one act in other words ("stops to pick a flower" / "deviates
+from the path"), which only a synonym-aware event match would catch. Endings are
+18 % of nodes in both. Over N–V on the current picker: 18 folds, 12 true, 5
+plausible, 1 false (Claude-read).
+
+### Offline: one act in other words, matched by its own changes? No (2026-11-29)
+
+Tried at `e221bbf`, reverted: two events counted as one when the facts each wrote
+were alike (Jaccard ≥ 0.5). On L–V under the current prefilter it added 4 folds,
+1 true and 3 false (Claude-read). A node's own changes are one or two facts, mostly
+location and on_path, so equal changes say "Red is in the woods", not "the same
+event". It did not recover the misses it was meant for ("stops to pick a flower" /
+"deviates from the path"). If it is tried again: at least 3 changes per side, one
+of them not location, on_path, tempted, delayed or suspicious.
+
 ### Runs 1–5 (2026-11-29): merge mode `rollout`, tellings to the end aligned
 
 A different way to grow, not another merge rule (design write-up:
@@ -480,6 +506,25 @@ grown nodes, not told ones.
 not a character); offline on runs 4–5 this removes exactly the 5 distinct false
 pairs and no other fused pair. A line of facts alone joins the event before it.
 
-Against `words` (R–T: about 0.7 folds per 150-node run, 1 false in 12 over N–T),
-rollout gives an order of magnitude more convergence per run, at a precision
-that is projected, not yet measured, to be similar once the verb rule is in.
+### Run 6 (2026-11-29, `390342c`): the verb rule, measured
+
+| run | from | nodes | tellings / ended | rejoins | vetoed | max depth | time |
+|---|---|---|---|---|---|---|---|
+| 6 run_22b0926a460bc294 | red_woods | 151 | 36 / 35 | 29 | 138 | 11 | 95 s |
+
+Read by Claude, not a human: of 19 rejoins by a run of ≥ 2, **11 true, 7
+plausible, 1 false**, plus 9 ending fusions ("The woodcutter kills the wolf"
+reached by different routes). True ones are real two-route convergences: Red
+telling, answering politely, or being intercepted all rejoin "the wolf rushes to
+the grandmother's house, eats the grandmother"; picking a flower and deviating
+from the path rejoin the wolf reaching the house first. The false one: "Red knocks
+on the door", then "the wolf enters the house and eats the grandmother" fused into
+a route where Red is still in the woods; Red's location was not stated, so the
+veto could not see it. Plausible ones are mostly woodcutter tails where whether
+someone was eaten is not shown. Back on the told story: 1% (the seed's wording,
+"swallows", is rarely reused).
+
+Against `words` (R–T: about 0.7 folds per 150-node run; U: 6 in 259 nodes; 1 false
+in 12 over N–T), rollout gives about 19 run-rejoins per 150-node run at 1 false in
+19, in 95 s, with 35 of 36 tellings reaching an ending and depth 11. The
+remaining errors are latent state the tellings do not state, as for `words`.
