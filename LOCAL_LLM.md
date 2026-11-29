@@ -47,6 +47,11 @@ to its own graph as the event arrives. `./run.sh` starts everything.
    `rejoins` edge, its children move over. Identity by futures (INTUITIONS §5),
    read in sentences, which is what the 4B judge reads well (NOTES, 2026-11-28).
 
+   Mode `words` is `futures` with no model: the two sets of next events are
+   matched event to event by shared (lightly stemmed) words, and the node folds
+   when the worse-covered side's mean match is at least 0.45. Up to 8 lookalikes
+   per node, since a comparison costs nothing.
+
    Mode `routes` is the earlier judge: lookalikes by shared event words, then "have A
    and B reached the same point?" over both routes. It refuses different routes into
    one situation by design, and is kept for comparison. Mode `off` grows a tree.

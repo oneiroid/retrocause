@@ -50,7 +50,12 @@ const PATH_HEAD_EVENTS = 5;
 // then most similar event) by what was found to happen next after each, and
 // folded into it when the judge says each one's next events could follow the
 // other. "off": a plain tree.
-const MERGE_MODES = ["facts", "futures", "routes", "off"];
+// "words": as "futures", with no model: the two sets of next events are compared
+// by shared words (Predicate.futuresOverlap), folded at WORDS_THRESHOLD.
+const MERGE_MODES = ["facts", "futures", "words", "routes", "off"];
+// Overlap of next events at which "words" folds. Set before any run, 2026-11-29:
+// the clearest true merge refused by the model judge scored about 0.45.
+const WORDS_THRESHOLD = 0.45;
 // Two, so a fact renamed on the way (a.scared=yes against a.afraid=yes) is near.
 const NEAR_FACTS = 2;
 // Mode "futures": the fewest distinct next events each side must have before
@@ -62,6 +67,11 @@ const FUTURES_PAST_EVENTS = 3;
 // Lookalikes one expanded node is put to the judge against. Each is one call;
 // at threshold 0.8 one per node found 2 folds in 51 calls.
 const MAX_FUTURES_PER_NODE = 2;
+// Mode "words" costs nothing per comparison, so it may look further.
+const MAX_WORDS_PER_NODE = 8;
+// Event-word similarity at which two events count as one step, for skipping
+// consecutive-step pairs.
+const ADJACENT_SIMILARITY = 0.6;
 
 const DEFAULTS = {
   depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "futures", prune: false, temperature: DEFAULT_TEMPERATURE,
@@ -237,6 +247,8 @@ async function growGraph({
     mergedByJudge: 0,
     // Of `merged`, in mode "futures": expanded nodes folded into a lookalike.
     mergedByFutures: 0,
+    // Mode "words": futures compared by shared words, with no model call.
+    wordComparisons: 0,
     mergesRefused: 0,
     judgeCalls: 0,
     // Candidates whose world equals a node on their own route: a return to an
@@ -280,7 +292,12 @@ async function growGraph({
     : null;
   const grownFuturesJudge = mode === "futures" && templates.futures
     ? createGrownFuturesJudge({ client, system: templates.futures, signal: internal.signal })
-    : null;
+    : mode === "words"
+      ? async ({ a, b }) => {
+        const overlap = Predicate.futuresOverlap(a.next, b.next);
+        return { pYes: overlap.score, same: overlap.score >= WORDS_THRESHOLD, question: "shared words", overlap };
+      }
+      : null;
   const critic = prune ? createCritic({ client, system: templates.critic, signal: internal.signal }) : null;
 
   // ── worlds ────────────────────────────────────────────────────────────────
@@ -497,9 +514,10 @@ async function growGraph({
   function futuresCandidates(x) {
     const xWorld = worlds.get(x.id) || new Map();
     const xWords = labelWords(x);
-    const xLabel = Ids.normalizedContent(x.label);
-    const xPast = new Set(pastOf(x.id).map(Ids.normalizedContent));
-    const xNext = new Set(childrenOf(x.id).map((n) => Ids.normalizedContent(n.label)));
+    const step = (label) => Predicate.stemmedWordsOf(label);
+    const near = (words, labels) => labels.some((l) => Predicate.similarity(words, step(l)) >= ADJACENT_SIMILARITY);
+    const xStep = step(x.label);
+    const xNext = childrenOf(x.id).map((n) => n.label);
     const out = new Set([...ancestorsOf(x.id), ...descendantsOf(x.id)]);
     const found = [];
     for (const y of graph.nodes) {
@@ -508,10 +526,14 @@ async function growGraph({
       if (kids.length < MIN_FUTURES) continue;
       const diff = Facts.worldDiff(xWorld, worlds.get(y.id) || new Map());
       if (diff.length > NEAR_FACTS) continue;
-      const yLabel = Ids.normalizedContent(y.label);
-      const adjacent = xPast.has(yLabel) || xNext.has(yLabel)
-        || pastOf(y.id).map(Ids.normalizedContent).includes(xLabel)
-        || kids.some((n) => Ids.normalizedContent(n.label) === xLabel);
+      // A step next to x on another branch, by event words, not exact labels:
+      // exact matching let "tells wolf about grandmother's location" past
+      // "tells wolf about grandmother" (runs J, K).
+      // Only the next events are compared, both ways: a past step shares names
+      // and places with the step after it ("continues to the grandmother's
+      // house" and "reaches the grandmother's house"), and two routes into one
+      // place are the merge wanted.
+      const adjacent = near(step(y.label), xNext) || near(xStep, kids.map((n) => n.label));
       if (adjacent) continue;
       found.push({ y, kids, diff, words: Predicate.similarity(xWords, labelWords(y)) });
     }
@@ -523,7 +545,8 @@ async function growGraph({
     if (!x || stats.created >= maxNodes) return;
     const xKids = childrenOf(xId);
     if (xKids.length < MIN_FUTURES) return;
-    for (const found of futuresCandidates(x).slice(0, MAX_FUTURES_PER_NODE)) {
+    const tries = mode === "words" ? MAX_WORDS_PER_NODE : MAX_FUTURES_PER_NODE;
+    for (const found of futuresCandidates(x).slice(0, tries)) {
       if (await askFutures(x, xKids, found, record)) return;
     }
   }
@@ -533,14 +556,15 @@ async function growGraph({
     const xId = x.id;
     if (!graph.nodes.some((n) => n.id === found.y.id) || !graph.nodes.some((n) => n.id === xId)) return false;
     askedPairs.add(`${x.id}|${found.y.id}`).add(`${found.y.id}|${x.id}`);
-    stats.judgeCalls += 1;
+    if (mode === "futures") stats.judgeCalls += 1;
+    else stats.wordComparisons += 1;
     const verdict = await grownFuturesJudge({
       graph,
       a: { label: x.label, next: xKids.map((n) => n.label), before: pastOf(x.id) },
       b: { label: found.y.label, next: found.kids.map((n) => n.label), before: pastOf(found.y.id) },
       diff: found.diff,
     });
-    record.judgements.push({ label: x.label, survivor: found.y.id, kind: "futures", ...verdict });
+    record.judgements.push({ label: x.label, survivor: found.y.id, kind: mode, ...verdict });
     if (!verdict.same) {
       stats.mergesRefused += 1;
       return false;
@@ -549,14 +573,15 @@ async function growGraph({
     const y = graph.nodes.find((n) => n.id === found.y.id);
     if (!y || !graph.nodes.some((n) => n.id === xId)) return false;
     if (Engine.reachable(graph, xId, y.id) || Engine.reachable(graph, y.id, xId)) return false;
-    const { removed, added } = Growth.collapseInto(graph, xId, y.id, `same futures, P=${verdict.pYes.toFixed(2)}`);
+    const { removed, added } = Growth.collapseInto(graph, xId, y.id,
+      `${mode === "words" ? "same futures by words" : "same futures"}, ${mode === "words" ? "overlap" : "P"}=${verdict.pYes.toFixed(2)}`);
     const key = Facts.worldKey(worlds.get(xId) || new Map());
     if (byWorld.has(key)) byWorld.set(key, byWorld.get(key).filter((id) => id !== xId));
     stats.merged += 1;
     stats.mergedByJudge += 1;
     stats.mergedByFutures += 1;
     onEvent({
-      type: "collapse", victim: xId, into: y.id, label: x.label, pYes: verdict.pYes,
+      type: "collapse", victim: xId, into: y.id, label: x.label, pYes: verdict.pYes, byWords: mode === "words",
       removedEdges: removed.map((e) => e.id), addedEdges: added,
     });
     return true;
@@ -683,5 +708,5 @@ async function growGraph({
 
 module.exports = {
   growGraph, proposeAlternatives, parseAlternatives, exprOf, storySoFar, expansionRequest,
-  plannedExpansions, mergeMode, DEFAULTS, MERGE_MODES, NEAR_FACTS, MIN_FUTURES, TOKENS_PER_ALTERNATIVE,
+  plannedExpansions, mergeMode, DEFAULTS, MERGE_MODES, NEAR_FACTS, MIN_FUTURES, WORDS_THRESHOLD, TOKENS_PER_ALTERNATIVE,
 };

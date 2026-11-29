@@ -1213,7 +1213,7 @@
       state.graph.nodes = state.graph.nodes.filter((item) => item.id !== event.victim);
       state.graph.edges.push(...event.addedEdges);
       if (state.selectedId === event.victim) state.selectedId = event.into;
-      growLogLine(`≡ ${event.label} → ${nodeLabel(event.into)} (same futures, P ${fmt(event.pYes)})`, event.into);
+      growLogLine(`≡ ${event.label} → ${nodeLabel(event.into)} (same futures, ${event.byWords ? "overlap" : "P"} ${fmt(event.pYes)})`, event.into);
       scheduleGrowRender();
     } else if (event.type === "pruned") {
       growLogLine(`x ${event.label} (${event.reason})`);

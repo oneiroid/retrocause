@@ -439,3 +439,24 @@ test("futures mode: a side with one next event is no evidence, and the judge see
   });
   assert.match(asked[0], /Before that: Start\. Middle\.\nA, just after:/);
 });
+
+test("words mode: folds on shared next events with no model call, and keeps apart what shares none", async () => {
+  const write = (system, user, call) => {
+    if (call === 1) return "A meets b | a.location=hill\nB comes down | b.location=road";
+    if (call === 2) return "The wolf runs to the house | a.p=yes\nRed knocks on the door | a.q=yes";
+    return "The wolf runs to the house fast | a.r=yes\nRed knocks at the door | a.s=yes";
+  };
+  const client = scripted({ write, pYes: () => { throw new Error("no model call expected"); } });
+  const { stats } = await run({
+    graph: factSeed(), client, merge: "words", depth: 2, width: 2, beam: 100, maxNodes: 100, concurrency: 1,
+  });
+  assert.strictEqual(stats.mergedByFutures, 1);
+  assert.strictEqual(stats.judgeCalls, 0);
+  assert.ok(stats.wordComparisons >= 1);
+
+  const apart = (system, user, call) => (call === 1 ? write(system, user, 1)
+    : call === 2 ? "The wolf runs to the house | a.p=yes\nRed knocks on the door | a.q=yes"
+      : "The woodcutter chops wood | a.r=yes\nGrandmother bakes bread | a.s=yes");
+  const kept = await run({ graph: factSeed(), client: scripted({ write: apart }), merge: "words", depth: 2, width: 2, beam: 100, maxNodes: 100, concurrency: 1 });
+  assert.strictEqual(kept.stats.merged, 0);
+});
