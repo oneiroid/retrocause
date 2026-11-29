@@ -18,10 +18,12 @@ const REPO = path.join(__dirname, "..");
 const Ids = require(path.join(REPO, "ids.js"));
 const { createClient } = require(path.join(REPO, "llm_client.js"));
 const { growGraph, DEFAULTS } = require(path.join(REPO, "grower.js"));
+const { growByRollouts } = require(path.join(REPO, "rollout_grower.js"));
 
 const PROMPT_DIR = path.join(REPO, "prompts");
 const TEMPLATE_FILES = {
   branch: "branch.chat", same: "same.chat", future: "future.chat", futures: "futures.chat", critic: "critic.chat",
+  rollout: "rollout.chat",
 };
 const GRAPH_FILE = "grown_graph.json";
 const MANIFEST_FILE = "growth_manifest.json";
@@ -54,7 +56,10 @@ async function runGrow({ graph, from, params = {}, client = createClient(), outR
   const runId = `run_${Ids.shortHash(`${createdAt}|${from}|${JSON.stringify(settings)}`)}`;
   onEvent({ type: "start", runId, ...info, settings });
 
-  const result = await growGraph({ ...settings, graph, from, client, templates, concurrency: Math.max(1, info.slots - SLOTS_FOR_JUDGES), runId, signal, onEvent });
+  // Rollout mode asks no judge, so every slot generates.
+  const result = settings.merge === "rollout"
+    ? await growByRollouts({ ...settings, graph, from, client, templates, concurrency: info.slots, runId, signal, onEvent })
+    : await growGraph({ ...settings, graph, from, client, templates, concurrency: Math.max(1, info.slots - SLOTS_FOR_JUDGES), runId, signal, onEvent });
 
   const outDir = path.join(outRoot, runId);
   fs.mkdirSync(outDir, { recursive: true });
@@ -71,6 +76,7 @@ async function runGrow({ graph, from, params = {}, client = createClient(), outR
     prompts: Object.fromEntries(Object.entries(templates).map(([key, text]) => [TEMPLATE_FILES[key], sha256(text)])),
     ...(result.error ? { error: result.error.message } : {}),
     result: result.stats,
+    ...(result.pull ? { pull: result.pull } : {}),
   }, null, 2));
   return { runId, ...result };
 }
@@ -96,7 +102,7 @@ async function main() {
   if (!seed) throw new Error(`--story must be one of ${Object.keys(seeds).join(", ")}`);
   const from = args.from || seed.root;
   const params = {};
-  for (const [flag, key] of [["depth", "depth"], ["width", "width"], ["beam", "beam"], ["max-nodes", "maxNodes"], ["temperature", "temperature"]]) {
+  for (const [flag, key] of [["depth", "depth"], ["width", "width"], ["beam", "beam"], ["max-nodes", "maxNodes"], ["temperature", "temperature"], ["rollouts", "rollouts"], ["max-events", "maxEvents"]]) {
     if (args[flag] !== undefined) params[key] = +args[flag];
   }
   if (args.merge !== undefined) params.merge = args.merge === false ? "off" : args.merge;
@@ -118,7 +124,7 @@ async function main() {
     signal: controller.signal,
     onEvent: (event) => {
       if (event.type === "node") console.log(`+ d${event.depth} ${event.node.label}  [${event.node.effects || event.node.state}]`);
-      if (event.type === "merge") console.log(`= ${event.how} "${event.label}" -> ${event.into}${event.pYes === undefined ? "" : ` P=${event.pYes.toFixed(2)}`}`);
+      if (event.type === "merge") console.log(`= ${event.how} "${event.label}" -> ${event.into}${event.pYes == null ? "" : ` P=${event.pYes.toFixed(2)}`}`);
       if (event.type === "collapse") console.log(`= same futures${event.byWords ? " by words" : ""} "${event.label}" folded into ${event.into} ${event.byWords ? "overlap" : "P"}=${event.pYes.toFixed(2)}`);
       if (event.type === "pruned") console.log(`x pruned (${event.reason}) ${event.label}`);
       if (event.type === "progress" && Date.now() - lastLine > 5000) {

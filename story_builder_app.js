@@ -1107,7 +1107,8 @@
       maxNodes: +el.growMaxNodes.value || 1,
       temperature: +el.growTemperature.value,
       merge: el.growMerge.value,
-      prune: el.growPrune.checked
+      prune: el.growPrune.checked,
+      rollouts: +el.growRollouts.value || 1
     };
   }
 
@@ -1137,6 +1138,8 @@
     const parts = [
       `+${stats.created ?? 0} nodes`,
       `${stats.merged ?? stats.mergedDuplicates ?? 0} merged`,
+      ...(stats.tellings ? [`${stats.tellings} tellings`, `${stats.rejoins} rejoins`, `${stats.endings} told to an end`] : []),
+      ...(stats.eventsAfterBranch ? [`${Math.round(100 * stats.toldFused / stats.eventsAfterBranch)}% back on the told story`] : []),
       ...(stats.mergedOnFacts ? [`${stats.mergedOnFacts} on the same world`] : []),
       ...(stats.mergedByFutures ? [`${stats.mergedByFutures} on the same futures`] : []),
       ...(stats.convergent ? [`${stats.convergent} convergences`] : []),

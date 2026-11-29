@@ -103,6 +103,16 @@
     return seen;
   }
 
+  function descendantsOf(graph, id) {
+    const seen = new Set();
+    for (let frontier = [id]; frontier.length;) {
+      const next = [];
+      frontier.forEach((f) => childrenOf(graph, f).forEach((c) => { if (!seen.has(c)) { seen.add(c); next.push(c); } }));
+      frontier = next;
+    }
+    return seen;
+  }
+
   // Nodes within 1..(maxSkip + 1) edges below `id`, nearest first.
   function near(graph, id, maxSkip) {
     const out = [];
@@ -156,6 +166,9 @@
     let i = 0;
     while (i < telling.length) {
       const children = new Set(curIsNew ? [] : childrenOf(graph, cur));
+      // A run that starts further down the telling's own branch skips ahead on it;
+      // only one that starts elsewhere has joined another route.
+      const below = curIsNew ? new Set() : descendantsOf(graph, cur);
       const last = i === telling.length - 1;
       let best = null;
       graph.nodes.forEach((node) => {
@@ -172,7 +185,7 @@
       });
       if (best) {
         best.run.forEach((r, k) => {
-          const rejoin = k === 0 && !children.has(r.id);
+          const rejoin = k === 0 && !below.has(r.id);
           steps.push({ index: r.index, kind: "fuse", id: r.id, score: r.score, hop: r.hop, rejoin });
           ancestorsOf(graph, r.id).forEach((id) => banned.add(id));
         });
