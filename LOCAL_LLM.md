@@ -49,7 +49,7 @@ to its own graph as the event arrives. `./run.sh` starts everything.
 
    Mode `words` is `futures` with no model: the two sets of next events are
    matched event to event by shared (lightly stemmed) words, and the node folds
-   when the worse-covered side's mean match is at least 0.45. Up to 8 lookalikes
+   when the two are the same event (label words ≥ 0.5) and the worse-covered side's mean match is at least 0.35, or that match alone is at least 0.6. Up to 8 lookalikes
    per node, since a comparison costs nothing.
 
    Mode `routes` is the earlier judge: lookalikes by shared event words, then "have A

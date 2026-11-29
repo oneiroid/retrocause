@@ -53,9 +53,15 @@ const PATH_HEAD_EVENTS = 5;
 // "words": as "futures", with no model: the two sets of next events are compared
 // by shared words (Predicate.futuresOverlap), folded at WORDS_THRESHOLD.
 const MERGE_MODES = ["facts", "futures", "words", "routes", "off"];
-// Overlap of next events at which "words" folds. Set before any run, 2026-11-29:
-// the clearest true merge refused by the model judge scored about 0.45.
-const WORDS_THRESHOLD = 0.45;
+// When "words" folds. Runs L, M (2026-11-29, 60 comparisons, read by Claude): the
+// futures overlap alone is one mixed band, 0.37–0.53, for true and false folds
+// alike; what separates them is whether A and B are the same event. So: the same
+// event (label words ≥ WORDS_SAME_EVENT) with futures overlap ≥ WORDS_THRESHOLD,
+// or futures overlap ≥ WORDS_ALONE whatever the events (an order swap: "the wolf
+// disguises himself" then "Red reaches the house", or the other way round).
+const WORDS_THRESHOLD = 0.35;
+const WORDS_SAME_EVENT = 0.5;
+const WORDS_ALONE = 0.6;
 // Two, so a fact renamed on the way (a.scared=yes against a.afraid=yes) is near.
 const NEAR_FACTS = 2;
 // Mode "futures": the fewest distinct next events each side must have before
@@ -71,7 +77,9 @@ const MAX_FUTURES_PER_NODE = 2;
 const MAX_WORDS_PER_NODE = 8;
 // Event-word similarity at which two events count as one step, for skipping
 // consecutive-step pairs.
-const ADJACENT_SIMILARITY = 0.6;
+// 0.6 let "Red tells wolf her grandmother lives nearby" past "Red tells wolf
+// about grandmother" (0.57, run M).
+const ADJACENT_SIMILARITY = 0.5;
 
 const DEFAULTS = {
   depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "futures", prune: false, temperature: DEFAULT_TEMPERATURE,
@@ -295,7 +303,9 @@ async function growGraph({
     : mode === "words"
       ? async ({ a, b }) => {
         const overlap = Predicate.futuresOverlap(a.next, b.next);
-        return { pYes: overlap.score, same: overlap.score >= WORDS_THRESHOLD, question: "shared words", overlap };
+        const event = Predicate.similarity(Predicate.stemmedWordsOf(a.label), Predicate.stemmedWordsOf(b.label));
+        const same = (event >= WORDS_SAME_EVENT && overlap.score >= WORDS_THRESHOLD) || overlap.score >= WORDS_ALONE;
+        return { pYes: overlap.score, same, question: "shared words", overlap, event };
       }
       : null;
   const critic = prune ? createCritic({ client, system: templates.critic, signal: internal.signal }) : null;
