@@ -30,9 +30,11 @@ step shows progress, and every implemented function is reachable from the UI.
 **What a merge means (2026-11-28).** Two nodes are the same state when the same
 things can happen next from both. How each was reached does not count: two routes
 into one situation is the convergence the project exists to find (INTUITIONS §5).
-The default mode, `futures`, asks that of two expanded lookalikes using the next
-events the run grew; mode `facts` asks it of folded worlds before growing. The
-older route judge refused different routes by design and is kept only as mode
+Modes `futures` and `words` ask it of two expanded lookalikes using the next
+events the run grew: `futures` asks the model, `words` (the default since
+2026-11-29, no model) compares the words the two sets of next events share, and
+finds several times more at better precision. Mode `facts` asks it of folded
+worlds before growing. The older route judge refused different routes by design and is kept only as mode
 `routes`. Measured precision is in `experiments/NOTES.md`; none of it is
 human-labelled yet.
 
@@ -56,7 +58,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 - The weights and llama.cpp builds live outside this repo, in the sibling
   `llmfinetune` workspace.
 - **Lab panel** (right side of the page), from the selected node: **Grow** (depth, width,
-  beam, max nodes, temperature, merge mode (same futures / same futures by words / same world / same route / off), prune; nodes land live, with a progress bar,
+  beam, max nodes, temperature, merge mode (same futures by words / same futures / same world / same route / off), prune; nodes land live, with a progress bar,
   what each slot is writing, Stop, Undo), **Propose only** (one expansion listed, add
   the ones you want), **Recorded runs**, and **Prompts** (every prompt and completion,
   a no-model preview, the templates). The toolbar's **Layered** view turns on by itself
@@ -85,6 +87,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `prompts/critic.chat.txt` | Critic system prompt |
 | `tools/grow.js` | `runGrow`: one recorded run to `runs/<runId>/` (graph, manifest, trace), shared by the bridge and the CLI |
 | `tools/grow_server.js` | `npm run grow:serve` — loopback bridge (:8081) behind the Lab panel. `/grow` and `/propose` stream NDJSON; closing the request stops the run. Also `/health`, `/prompt`, `/prompts`, `/runs`, `/runs/:id` |
+| `tools/words_offline.js` | Which further folds mode `words` would make in a finished run under looser facts prefilters; no model |
 | `tools/serve_model.sh` | Starts `llama-server` with the grower's flags (16 slots, shared context) |
 | `tools/lab.sh`, `run.sh` | One command for the model server, the bridge and the page |
 | `experiments/NOTES.md` | Running log: every config that produced a number. `ARCHIVE_base_models.md` holds the base-model era |

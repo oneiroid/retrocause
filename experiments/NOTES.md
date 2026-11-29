@@ -381,3 +381,37 @@ pairs that are the same situation still differ in 3+ facts.
 Next: in `words` mode, count only the keys that decide a situation (location,
 alive, knows) toward `NEAR_FACTS`, or drop the prefilter and rank by event words;
 keep the location/alive veto. Then decide whether `words` becomes the default.
+
+### Offline: does a looser facts prefilter buy recall? (2026-11-29, `d114775`)
+
+`tools/words_offline.js` on the six graphs L–Q, no model: every further pair the
+words verdict would fold under a looser prefilter. Pairs admitted / folding:
+
+| run | ≤ 2 facts (current) | ≤ 4 facts | ≤ 2 situation facts | none |
+|---|---|---|---|---|
+| L | 18 / 2 | 92 / 4 | 133 / 6 | 219 / 6 |
+| M | 12 / 0 | 65 / 1 | 97 / 1 | 106 / 2 |
+| N | 13 / 0 | 82 / 7 | 128 / 6 | 238 / 10 |
+| O | 25 / 0 | 94 / 4 | 109 / 4 | 195 / 5 |
+| P | 2 / 0 | 39 / 6 | 71 / 9 | 94 / 10 |
+| Q | 11 / 0 | 57 / 4 | 68 / 3 | 95 / 4 |
+
+Read by Claude: the 27 extra folds of "≤ 2 situation facts" are 3 true, 10
+plausible, 14 false; the 3 more of "≤ 4 facts" are 0 / 2 / 1. Half false, against
+1 in 10 live under the current filter. **The two-fact filter is what tells
+situations apart, not a recall bug**, so it stays. The false folds are: overlap
+alone at 0.60–0.80 (9 folds, 0 true), a situation fact both sides state differently
+(has_basket), one side silent on a situation (wolf inside, grandmother dead), a
+next event repeating the other's past, and consecutive steps.
+
+So `8f495fa` tightens instead: overlap-alone folds at ≥ 0.8 (the one true live
+overlap-alone fold, P1, was 0.83), and the both-sided veto covers has*, knows*,
+door, disguised and owner as well as location and alive. `words` becomes the
+default: 10 folds at 1 false in O–Q against `futures`' 1 fold in 85 judge calls.
+
+**No model judge beats it.** The merge-judge thread (laptop,
+`experiments/merge_probe/RESULTS.md`): on the 14 pairs both can score, overlap AUC
+0.97 (3 positives under the corrected labels), pointwise probes 0.91, thinking on
+0.82; a model veto asking about event history removed 2 of the words decision's 4
+false merges on all 40 pairs but also a true one. What stays wrong is latent state,
+a situation one side does not state; neither words nor this model see it.

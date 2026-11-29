@@ -6,7 +6,7 @@
 // the server's slots and prompt caching is on, so a rerun gives another graph.
 //
 //   npm run grow -- --story red --from red_woods --depth 4 --width 3 --beam 8 \
-//                   --max-nodes 60 [--merge futures|words|facts|routes|off] [--no-merge] [--prune yes] [--temperature 0.9]
+//                   --max-nodes 60 [--merge words|futures|facts|routes|off] [--no-merge] [--prune yes] [--temperature 0.9]
 
 "use strict";
 

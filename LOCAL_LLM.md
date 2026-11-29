@@ -39,7 +39,7 @@ to its own graph as the event arrives. `./run.sh` starts everything.
    two routes into one world is the merge wanted. A return to a world on its own route
    is kept as a new node (an edge back would be a cycle).
 
-   Mode `futures` (the default since 2026-11-28) merges nothing on insert. After a node is expanded, it is put to
+   Mode `futures` (the default 2026-11-28 to 29) merges nothing on insert. After a node is expanded, it is put to
    the judge with one expanded lookalike (fewest differing facts, then most shared
    event words, never on its route or below it) as two lists of what was found to
    happen next, and "could each event after A happen right after B, and the other
@@ -47,10 +47,15 @@ to its own graph as the event arrives. `./run.sh` starts everything.
    `rejoins` edge, its children move over. Identity by futures (INTUITIONS §5),
    read in sentences, which is what the 4B judge reads well (NOTES, 2026-11-28).
 
-   Mode `words` is `futures` with no model: the two sets of next events are
-   matched event to event by shared (lightly stemmed) words, and the node folds
-   when the two are the same event (label words ≥ 0.5) and the worse-covered side's mean match is at least 0.35, or that match alone is at least 0.6. Up to 8 lookalikes
-   per node, since a comparison costs nothing.
+   Mode `words`, the default since 2026-11-29, is `futures` with no model: the two
+   sets of next events are matched event to event by shared (lightly stemmed)
+   words, and the node folds when the two are the same event (label words ≥ 0.5)
+   and the worse-covered side's mean match is at least 0.35, or that match alone is
+   at least 0.8. Up to 8 lookalikes per node, since a comparison costs nothing.
+   Lookalikes must differ in at most two facts, and none where both sides state a
+   situation fact (location, alive, has*, knows*, door, disguised, owner)
+   differently. Loosening the two-fact filter brought false folds back at half the
+   rate (NOTES, runs L–Q offline), so recall stays where it is.
 
    Mode `routes` is the earlier judge: lookalikes by shared event words, then "have A
    and B reached the same point?" over both routes. It refuses different routes into
