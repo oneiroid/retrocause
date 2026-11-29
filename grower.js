@@ -548,12 +548,13 @@ async function growGraph({
       if (kids.length < MIN_FUTURES) continue;
       const diff = Facts.worldDiff(xWorld, worlds.get(y.id) || new Map());
       if (diff.length > NEAR_FACTS) continue;
-      // Where someone is, and whether they are alive, veto a fold when the two
-      // sides differ on it, one side silent included: the remaining false folds of
-      // runs L, M were one event in two situations (the wolf already inside the
-      // house, or not yet placed anywhere), which neither event words nor
-      // next-event words can see.
-      if (diff.some((d) => VETO_KEY.test(d.key))) continue;
+      // Where someone is, and whether they are alive, veto a fold when both
+      // sides state it and differ: the remaining false folds of runs L, M were one
+      // event in two situations (the wolf already inside the house or not), which
+      // neither event words nor next-event words can see. Not when one side is
+      // silent: that veto removed three quarters of all comparisons in run N, and
+      // its fold count went to 0.
+      if (diff.some((d) => VETO_KEY.test(d.key) && d.a !== undefined && d.b !== undefined)) continue;
       // A step next to x on another branch, by event words, not exact labels:
       // exact matching let "tells wolf about grandmother's location" past
       // "tells wolf about grandmother" (runs J, K).
