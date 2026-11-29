@@ -28,6 +28,11 @@
 // possible futures, as the thesis and Propp's functions suggest, this rule looks
 // the wrong way. The disagreement is kept as data; the proposed test is to sample
 // futures from each candidate rather than read them from the graph.
+//
+// Since 2026-11-28 the grower does not use this predicate by default: it merges
+// on folded world state (facts.js) and asks a near match about the future
+// (judges.js, createFutureJudge). This rule still serves manual inserts, and
+// mergeProposals still serves the grower's `routes` mode.
 
 (function attachMergePredicate(root) {
   const Engine = (typeof require !== "undefined")
@@ -121,7 +126,31 @@
       .map((c) => c.id);
   }
 
-  const api = { sameInContext, defaultContentKey, mergeProposals, similarity, wordsOf };
+  // ── Futures by shared words, no model ─────────────────────────────────────
+  //
+  // How alike two sets of next events are: each event on one side is matched to
+  // its most similar event on the other (shared-word Jaccard, words lightly
+  // stemmed so "knocks" meets "knock"), and the score is the lower of the two
+  // directions' means, so both sides must be covered. 1 = the same events.
+
+  const SUFFIX = /(ing|ed|es|s)$/;
+  const stem = (word) => (word.length > 4 ? word.replace(SUFFIX, "") : word);
+  function stemmedWordsOf(value) {
+    return new Set([...wordsOf(value)].map(stem));
+  }
+
+  function futuresOverlap(aLabels, bLabels) {
+    const a = aLabels.map(stemmedWordsOf).filter((w) => w.size);
+    const b = bLabels.map(stemmedWordsOf).filter((w) => w.size);
+    if (!a.length || !b.length) return { score: 0, matches: [] };
+    const cover = (from, to) => from.map((words) => Math.max(...to.map((other) => similarity(words, other))));
+    const ab = cover(a, b);
+    const ba = cover(b, a);
+    const mean = (xs) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
+    return { score: Math.min(mean(ab), mean(ba)), ab, ba };
+  }
+
+  const api = { sameInContext, defaultContentKey, mergeProposals, similarity, wordsOf, stemmedWordsOf, futuresOverlap };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.MergePredicate = api;
 })(typeof window !== "undefined" ? window : globalThis);
