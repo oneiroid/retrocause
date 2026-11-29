@@ -383,7 +383,7 @@ test("parseAlternatives repairs a missing pipe, on one line or across two", () =
 
 test("futures mode: an expanded node is folded into a lookalike when the judge says their futures fit", async () => {
   const write = (system, user, call) => {
-    if (call === 1) return "A meets b | a.location=hill\nB comes down | b.location=road";
+    if (call === 1) return "A meets b | a.met=yes\nB comes down | b.calm=yes";
     return `Next ${call} one | a.mood_${call}=yes\nNext ${call} two | a.tired_${call}=yes`;
   };
   const templates = { ...TEMPLATES, futures: "futures?" };
@@ -407,7 +407,7 @@ test("futures mode: an expanded node is folded into a lookalike when the judge s
 
 test("futures mode: a refusal keeps both, and nothing merges on insert", async () => {
   const write = (system, user, call) => (call === 1
-    ? "A meets b | a.location=hill\nA meets b | a.location=hill"
+    ? "A meets b | a.met=yes\nA meets b | a.met=yes"
     : `Next ${call} | a.mood_${call}=yes\nOther ${call} | a.tired_${call}=yes`);
   const templates = { ...TEMPLATES, futures: "futures?" };
   const { stats, graph } = await run({
@@ -421,7 +421,7 @@ test("futures mode: a refusal keeps both, and nothing merges on insert", async (
 
 test("futures mode: a side with one next event is no evidence, and the judge sees each side's past", async () => {
   const write = (system, user, call) => {
-    if (call === 1) return "A meets b | a.location=hill\nB comes down | b.location=road";
+    if (call === 1) return "A meets b | a.met=yes\nB comes down | b.calm=yes";
     return call === 2 ? "Only one | a.x=yes" : "Two one | a.y=yes\nTwo two | a.z=yes";
   };
   const templates = { ...TEMPLATES, futures: "futures?" };
@@ -442,7 +442,7 @@ test("futures mode: a side with one next event is no evidence, and the judge see
 
 test("words mode: folds on shared next events with no model call, and keeps apart what shares none", async () => {
   const write = (system, user, call) => {
-    if (call === 1) return "A meets b | a.location=hill\nB comes down | b.location=road";
+    if (call === 1) return "A meets b | a.met=yes\nB comes down | b.calm=yes";
     if (call === 2) return "The wolf runs to the house | a.p=yes\nRed knocks on the door | a.q=yes";
     return "The wolf runs to the house fast | a.r=yes\nRed knocks at the door | a.s=yes";
   };
@@ -459,4 +459,14 @@ test("words mode: folds on shared next events with no model call, and keeps apar
       : "The woodcutter chops wood | a.r=yes\nGrandmother bakes bread | a.s=yes");
   const kept = await run({ graph: factSeed(), client: scripted({ write: apart }), merge: "words", depth: 2, width: 2, beam: 100, maxNodes: 100, concurrency: 1 });
   assert.strictEqual(kept.stats.merged, 0);
+});
+
+test("words mode: a location stated differently on both sides vetoes the fold", async () => {
+  const write = (system, user, call) => {
+    if (call === 1) return "A meets b | a.location=hill\nB comes down | a.location=road";
+    if (call === 2) return "The wolf runs to the house | a.p=yes\nRed knocks on the door | a.q=yes";
+    return "The wolf runs to the house | a.r=yes\nRed knocks on the door | a.s=yes";
+  };
+  const { stats } = await run({ graph: factSeed(), client: scripted({ write }), merge: "words", depth: 2, width: 2, beam: 100, maxNodes: 100, concurrency: 1 });
+  assert.strictEqual(stats.merged, 0);
 });

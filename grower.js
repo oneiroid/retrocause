@@ -80,6 +80,7 @@ const MAX_WORDS_PER_NODE = 8;
 // 0.6 let "Red tells wolf her grandmother lives nearby" past "Red tells wolf
 // about grandmother" (0.57, run M).
 const ADJACENT_SIMILARITY = 0.5;
+const VETO_KEY = /\.(location|alive)$/;
 
 const DEFAULTS = {
   depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "futures", prune: false, temperature: DEFAULT_TEMPERATURE,
@@ -536,6 +537,11 @@ async function growGraph({
       if (kids.length < MIN_FUTURES) continue;
       const diff = Facts.worldDiff(xWorld, worlds.get(y.id) || new Map());
       if (diff.length > NEAR_FACTS) continue;
+      // Where someone is, and whether they are alive, veto a fold when both
+      // sides state it and differ: the remaining false folds of runs L, M were
+      // one event in two situations (the wolf already inside the house or not),
+      // which neither event words nor next-event words can see.
+      if (diff.some((d) => VETO_KEY.test(d.key) && d.a !== undefined && d.b !== undefined)) continue;
       // A step next to x on another branch, by event words, not exact labels:
       // exact matching let "tells wolf about grandmother's location" past
       // "tells wolf about grandmother" (runs J, K).
