@@ -329,3 +329,55 @@ on all yes; (c) the skip by word similarity, not exact label; (d) a human-labell
 set of ~30 pairs from these runs, so that the next table is not Claude's reading.
 Open, unrelated to merging: every ending in eleven runs sits on the last line of
 its expansion.
+
+### Runs L–Q (2026-11-29): merge mode `words`, no model
+
+`words` keeps the futures candidate picker and replaces the judge with shared words:
+`futuresOverlap` takes, for each grown next event, its best Jaccard match on the
+other side (stemmed words), averages per direction and keeps the smaller mean. A
+pair folds when the two events are alike (event words ≥ 0.5) and overlap ≥ 0.35, or
+on overlap ≥ 0.6 alone. Consecutive steps are skipped by word similarity ≥ 0.5.
+Same command as J, K (red_woods, d8 w3 b12 cap 150).
+
+**Offline first**, on `experiments/merge_probe/pairs.jsonl` (laptop; 40 pairs from
+runs A–K, labelled by Claude, not a human; 18 same, 22 different). Only the 14
+pairs with ≥ 2 next events on both sides can be scored: overlap AUC 0.81, the
+judge's P(yes) 0.77. Small n; the two are level, and the overlap costs nothing.
+
+| run | commit | nodes | comparisons | folds | true / plausible / false | time |
+|---|---|---|---|---|---|---|
+| L run_4652af6434326f32 | `8ab90f9` overlap ≥ 0.45 | 150 | 28 | 5 | } 3 / 2 / 6 | 69 s |
+| M run_2f192c5bf37f8825 | `8ab90f9` | 150 | 32 | 6 | } | 70 s |
+| N run_332337a698886cf8 | `781e359` one-sided veto | 150 | 8 | 0 | — | — |
+| O run_5a8427788fd8a4ca | `781e359` one-sided veto | 150 | 23 | 5 | 3 / 2 / 0 | 62 s |
+| P run_51e91174851c88f2 | `1d66924` both-sided veto | 150 | 7 | 5 | 2 / 2 / 1 | 65 s |
+| Q run_03df813cd2356e7a | `1d66924` | 150 | 11 | 0 | — | 64 s |
+
+L, M's false folds were mostly one event in two situations: the wolf already in
+the house on one side and not on the other. Event words and next-event words cannot
+see that, so `2231d05` added the event rule and `299d81f` a veto: a differing
+`*.location` or `*.alive` fact refuses the fold. Re-scored offline under the new
+rule, L, M kept 7 folds, 5 / 1 / 1. The veto on a fact one side leaves unstated
+(`781e359`) starved N (8 comparisons, 0 folds) and was taken back (`1d66924`);
+O ran with it and did fine, so N was partly bad luck. `781e359` also fixed a real
+bug kept since: after a fold the survivor's route stood in for the victim's past,
+so each node's own route is now recorded when it is created.
+
+O–Q together: **10 folds, 5 true, 4 plausible, 1 false**, against the judge's
+1 fold in 85 questions (J, K). The false one (P5) is the wolf-inside case with one
+side silent on the wolf's location, so the both-sided veto does not fire.
+Plausible ones are order swaps (the wolf and Red reach the house in either order,
+both ending at the door) or one side's future repeating the other's past.
+
+**Recall is now limited by the facts prefilter, not the rule.** In the final
+graphs, of 800–1200 pairs of expanded, unrelated nodes, only 23–61 (3–7 %) differ
+in ≤ 2 facts (`NEAR_FACTS`); the veto and the consecutive skip take more, leaving
+7–32 comparisons. Run-to-run spread in comparisons is the spread in how many pairs
+fall within 2 facts. Pairs by number of differing facts, 0 / 1 / 2 / 3 / 4+:
+L 1/9/22/65/820, M 1/3/21/44/715, O 2/15/44/108/746, P 1/5/17/57/784,
+Q 0/3/28/74/1063. Grown worlds drift (the model writes its own facts), so most
+pairs that are the same situation still differ in 3+ facts.
+
+Next: in `words` mode, count only the keys that decide a situation (location,
+alive, knows) toward `NEAR_FACTS`, or drop the prefilter and rank by event words;
+keep the location/alive veto. Then decide whether `words` becomes the default.
