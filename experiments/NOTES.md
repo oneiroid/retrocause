@@ -432,3 +432,19 @@ wolf outside). Nothing near the bar was wrongly refused but one miss by design:
 Precision is clean and recall is low, about 0.7 folds per 150-node run. Over N–T:
 12 folds, 7 true, 4 plausible, 1 false. The lever left is budget (more expanded
 nodes, so more same-event pairs), not looser rules.
+
+### Runs U, V (2026-11-29, `1d9c025`): breadth pays, depth does not
+
+| run | depth / beam / cap | nodes | comparisons | folds | true / plausible / false | convergent | time |
+|---|---|---|---|---|---|---|---|
+| U run_8ecd3b9a72e1d17c | 10 / 12 / 300 | 259 | 54 | 6 | 5 / 1 / 0 | 5 | 108 s |
+| V run_2662a7131ce1412d | 14 / 6 / 250 | 207 | 19 | 0 | — | 0 | 111 s |
+
+Both ran out of beam before the cap. U's folds include two convergences of
+different routes into one situation (the wolf at the house, Red at the door, the
+wolf not yet inside), the yield the project is after. V reached depth 14 and folded
+nothing: with 6 expansions per level the same event seldom recurs within reach.
+The misses left are one act in other words ("stops to pick a flower" / "deviates
+from the path"), which only a synonym-aware event match would catch. Endings are
+18 % of nodes in both. Over N–V on the current picker: 18 folds, 12 true, 5
+plausible, 1 false (Claude-read).
