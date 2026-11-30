@@ -529,6 +529,33 @@ in 12 over N–T), rollout gives about 19 run-rejoins per 150-node run at 1 fals
 19, in 95 s, with 35 of 36 tellings reaching an ending and depth 11. The
 remaining errors are latent state the tellings do not state, as for `words`.
 
+### Runs 4–6 re-read (2026-11-30): the rejoins are the model's one tale
+
+The person's challenge: a 4B model telling a story to its end tells nearly the same
+story from every branch, so rollout merges show the model's prior, not shared
+states. Counted offline from the run reports (no model): for each telling, the
+new events it wrote after its fork before its first fused event, and whose telling
+it fused into.
+
+| run | tellings | fused | within ≤ 2 new events | into its own alternative's other rollout | into another alternative |
+|---|---|---|---|---|---|
+| 4 | 28 | 19 | 16 | 2 | 17 |
+| 5 (criedWolf) | 31 | 10 | 7 | 0 | 10 |
+| 6 | 33 | 25 | 18 | 3 | 22 |
+
+In run 6 the targets are almost all the run's first tellings (#1, #3, #4, #5, #11,
+#23), which together are the model's standard Red: the wolf asks, Red tells, the
+wolf rushes ahead, eats the grandmother, the woodcutter kills the wolf. A fork
+does not stay live: after "Red ignores the wolf" the next line is still "the wolf
+rushes to the grandmother's house", with nothing that tells the wolf where it is.
+Many forks are also paraphrases of one event ("Red meets the wolf", "Red
+encounters the wolf", "the wolf intercepts Red"). **The run 6 reading above (11
+true, 7 plausible) does not hold**: the merges measure the model's return to its
+one telling, not two states with the same futures. Mode `rollout` stays in the code
+as experimental and not recommended; `words` stays the default. The lesson kept
+for growth: the small model should only take short local steps and never carry a
+whole story, so that convergence has to come from the state, not from its prior.
+
 ### Endings no longer positional (2026-11-29, `b7e3b10`)
 
 Before: the optional `| end` sat on line 3 of its expansion in every one of 154

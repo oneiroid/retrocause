@@ -58,7 +58,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 - The weights and llama.cpp builds live outside this repo, in the sibling
   `llmfinetune` workspace.
 - **Lab panel** (right side of the page), from the selected node: **Grow** (depth, width,
-  beam, max nodes, temperature, merge mode (same futures by words / same futures / same world / same route / rollouts to the end / off), rollouts, prune; nodes land live, with a progress bar,
+  beam, max nodes, temperature, merge mode (same futures by words / same futures / same world / same route / rollouts to the end (experimental) / off), rollouts, prune; nodes land live, with a progress bar,
   what each slot is writing, Stop, Undo), **Propose only** (one expansion listed, add
   the ones you want), **Recorded runs**, and **Prompts** (every prompt and completion,
   a no-model preview, the templates). The toolbar's **Layered** view turns on by itself
@@ -80,7 +80,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `llm_client.js` | llama-server transport over `/v1/chat/completions`: streamed `chat`, `yesProbability` from first-token logprobs. Thinking off, prompt cache on. **Node-only** — never loaded by the page |
 | `grower.js` | The traversal: a concurrent work queue over the server's slots, one model call per expansion writing `width` alternatives, `parseAlternatives` for its `event \| changes \| goes on` (or `over`) lines, merge (`futures` / `words` / `facts` / `routes` / `off`) and prune decisions, events for the Lab. Node-only |
 | `align.js` | Rollout alignment: `alignTelling` places a telling (one event per line) after a node, fusing runs of ≥ 2 consecutive matching events into existing nodes (a `rejoins` edge when off its own branch), `applyAlignment` writes it, `alignAll` counts visits (pull). `eventSimilarity`: shared words, same subject and verb, no one-sided negation. Dual-mode, no model |
-| `rollout_grower.js` | Merge mode `rollout`: rounds of branch + rollouts to the end, every telling placed by `align.js`, a fact veto on situation facts the telling states, `pull` in the result. Node-only |
+| `rollout_grower.js` | Merge mode `rollout`, **experimental, not recommended** (a 4B model telling to the end retells one standard tale, so its rejoins mean little; NOTES 2026-11-30): rounds of branch + rollouts to the end, every telling placed by `align.js`, a fact veto on situation facts the telling states, `pull` in the result. Node-only |
 | `judges.js` | The model's checks. `createFutureJudge`: can the same things happen next? Shared facts plus each side's own, no routes (merge mode `facts`). `createGrownFuturesJudge`: both nodes expanded, could each one's next events follow the other (mode `futures`). `createJudge`: same point in the story? Both routes from where they part (mode `routes`). Both P(yes) ≥ `SAME_THRESHOLD`. `createCritic`: marks alternatives contradictory, static or off-story. Node-only |
 | `prompts/branch.chat.txt` | Expansion system prompt (`{{width}}`) |
 | `prompts/future.chat.txt` | Future judge system prompt (mode `facts`), with worked examples |
