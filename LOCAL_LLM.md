@@ -57,7 +57,10 @@ to its own graph as the event arrives. `./run.sh` starts everything.
    differently. Loosening the two-fact filter brought false folds back at half the
    rate (NOTES, runs L–Q offline), so recall stays where it is.
 
-   Mode `rollout` (`rollout_grower.js`, `align.js`) grows differently. From each
+   Mode `rollout` (`rollout_grower.js`, `align.js`) is **experimental and not
+   recommended** (NOTES, "Runs 4–6 re-read"): a 4B model telling to the end falls
+   back on one standard telling from every fork, so its rejoins measure that prior,
+   not shared states. It grows differently. From each
    branch point one expansion writes `width` alternatives, and `rollouts` calls per
    alternative tell the story from there to its end (`prompts/rollout.chat.txt`,
    `event | changes` per line, at most 12 lines, `| end` on a finished story). Each
@@ -92,7 +95,7 @@ to its own graph as the event arrives. `./run.sh` starts everything.
 | Beam | Most expansions at each depth. Lower reaches deeper for the same cost: depth 10 at width 3 is 70 calls at beam 8, 29524 without one |
 | Max nodes | Run budget, up to 1000 |
 | Temp | Sampling temperature for expansions |
-| Merge | `words` (default), `facts` (same world, then the future judge), `futures` (judged on grown children), `routes` (the route judge), `rollout` (tellings to the end, aligned), `off` |
+| Merge | `words` (default), `facts` (same world, then the future judge), `futures` (judged on grown children), `routes` (the route judge), `rollout` (experimental, not recommended: tellings to the end, aligned), `off` |
 | Rollouts | Mode `rollout` only: tellings per alternative |
 | Prune bad branches | The critic, above |
 
