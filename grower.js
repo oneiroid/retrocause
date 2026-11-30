@@ -165,9 +165,14 @@ function sentenceCase(text) {
 
 const LIST_MARKER = /^[\s*>#-]*(\d+[.)]\s*)?/;
 const FIELD_SEPARATOR = /\s*\|\s*/;
-const END_MARK = /^end\b/i;
+// "over" since 2026-11-29: every line now carries `goes on` or `over`, because a
+// bare optional `| end` was put on the last line of every expansion, 154 of 154
+// in runs R–V. `end` is still read.
+const END_MARK = /^(end|over)\b/i;
+const LINE_MARK = /^(end|over|goes on)\b/i;
 
-// The alternatives in a completion: `event | changes`, or `event | changes | end`,
+// The alternatives in a completion: `event | changes | goes on` or `… | over`
+// (`… | end`, or no third field, from older runs),
 // where changes are `owner.property=value` facts. A second field with no fact in
 // it is read as a prose state (the older format), and the alternative carries no
 // effects. A non-empty line without both fields is a fragment (the tail of a
@@ -182,7 +187,12 @@ function repairLines(content) {
   const out = [];
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    if (line.includes("|")) out.push(line);
+    const fields = line.split(FIELD_SEPARATOR);
+    // "red speaks to wolf red.suspicious=yes | goes on": the first pipe left out,
+    // the mark kept (3 lines in run W, 2026-11-29).
+    const tailOfMarked = fields.length === 2 && LINE_MARK.test(fields[1]) && fields[0].match(FACTS_TAIL);
+    if (tailOfMarked) out.push(`${tailOfMarked[1]} | ${tailOfMarked[2]} | ${fields[1]}`);
+    else if (line.includes("|")) out.push(line);
     else if (lines[i + 1] && FACTS_ONLY.test(lines[i + 1]) && !FACTS_ONLY.test(line)) {
       out.push(`${line} | ${lines[i + 1]}`);
       i += 1;

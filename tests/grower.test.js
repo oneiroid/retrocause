@@ -470,3 +470,21 @@ test("words mode: a location stated differently on both sides vetoes the fold", 
   const { stats } = await run({ graph: factSeed(), client: scripted({ write }), merge: "words", depth: 2, width: 2, beam: 100, maxNodes: 100, concurrency: 1 });
   assert.strictEqual(stats.merged, 0);
 });
+
+test("parseAlternatives: every line marks goes on or over; over is an ending", () => {
+  const { alternatives, malformed } = parseAlternatives(
+    "Red runs home | red.location=home | goes on\nThe woodcutter kills the wolf | wolf.alive=no | over\nRed waits | red.location=woods | Goes on.\n",
+  );
+  assert.strictEqual(malformed, 0);
+  assert.deepStrictEqual(alternatives.map((a) => [a.label, a.ending]), [
+    ["Red runs home", false], ["The woodcutter kills the wolf", true], ["Red waits", false],
+  ]);
+});
+
+test("parseAlternatives repairs a line whose first pipe is missing but whose mark is there", () => {
+  const { alternatives, malformed } = parseAlternatives("red speaks to wolf red.suspicious=true, red.location=grandmother_house | goes on\n");
+  assert.strictEqual(malformed, 0);
+  assert.strictEqual(alternatives[0].label, "Red speaks to wolf");
+  assert.strictEqual(alternatives[0].effects, "red.suspicious=yes, red.location=grandmother_house");
+  assert.strictEqual(alternatives[0].ending, false);
+});

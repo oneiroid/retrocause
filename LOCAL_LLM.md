@@ -23,7 +23,7 @@ to its own graph as the event arrives. `./run.sh` starts everything.
 1. **Work queue.** Starts with the selected node. Shallowest first, first-listed
    sibling first. One worker per server slot, less two kept free for judge calls.
 2. **Expansion.** One model call writes `width` alternatives, one line each:
-   `event | changes`, or `event | changes | end`, the changes being
+   `event | changes | goes on`, or `event | changes | over` for an ending, the changes being
    `owner.property=value` facts. The prompt is the story's events so far plus the
    world folded from every fact on the path (`facts.js`), so the model updates the
    keys it sees instead of re-describing the world. Paths over 40 events keep the
