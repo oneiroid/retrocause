@@ -480,3 +480,11 @@ test("parseAlternatives: every line marks goes on or over; over is an ending", (
     ["Red runs home", false], ["The woodcutter kills the wolf", true], ["Red waits", false],
   ]);
 });
+
+test("parseAlternatives repairs a line whose first pipe is missing but whose mark is there", () => {
+  const { alternatives, malformed } = parseAlternatives("red speaks to wolf red.suspicious=true, red.location=grandmother_house | goes on\n");
+  assert.strictEqual(malformed, 0);
+  assert.strictEqual(alternatives[0].label, "Red speaks to wolf");
+  assert.strictEqual(alternatives[0].effects, "red.suspicious=yes, red.location=grandmother_house");
+  assert.strictEqual(alternatives[0].ending, false);
+});

@@ -458,3 +458,23 @@ location and on_path, so equal changes say "Red is in the woods", not "the same
 event". It did not recover the misses it was meant for ("stops to pick a flower" /
 "deviates from the path"). If it is tried again: at least 3 changes per side, one
 of them not location, on_path, tempted, delayed or suspicious.
+
+### Endings no longer positional (2026-11-29, `b7e3b10`)
+
+Before: the optional `| end` sat on line 3 of its expansion in every one of 154
+endings of runs R–V, and 0 of 3 sampled were real endings (the woodcutter merely
+arriving, say). An ending is never expanded, so this cut about a third of the
+breadth. Now every line must end `| goes on` or `| over`, with "judge each line by
+itself". Same command as U (depth 10, beam 12, cap 300), read by Claude:
+
+| run | nodes | endings | by line 1 / 2 / 3 | real, of 5 read | folds: true / plausible / false | comparisons |
+|---|---|---|---|---|---|---|
+| U run_8ecd3b9a72e1d17c (before) | 259 | 47 (18 %) | 0 / 0 / 49 | — | 5 / 1 / 0 | 54 |
+| W run_ad6e906806e83f62 | 274 | 19 (7 %) | 0 / 9 / 10 | 4 | 1 / 2 / 2 | 56 |
+| X run_b917e5a159eeb707 | 272 | 22 (8 %) | 1 / 7 / 14 | 5 | 1 / 1 / 0 | 19 |
+
+Endings are now real (9 of 10: Red eaten, the wolf killed) and come at any depth
+from 1 to 9. One new slip: 3 lines in W dropped the first pipe but kept the mark
+("red speaks to wolf red.suspicious=true | goes on"), giving fact-less nodes, one
+of which made a false fold. The repair now splits those. Fold precision in W, X is
+below U's; two runs are too few to blame the prompt.
