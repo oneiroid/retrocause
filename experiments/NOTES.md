@@ -580,6 +580,29 @@ true there. So `words` cannot tell different states apart; its precision in runs
 comes from the facts veto before it, not from the futures. The 18 `true`/`false`
 merge runs carry no conflicting facts, so they add to the first two rows only.
 
+### Needs and changes, A/B (2026-12-01, `e399ccf`)
+
+Grower option `needs`: each event also states the facts it needs, and an event
+whose needs the world contradicts is refused (knows_* closed-world). Same command
+otherwise, red_woods, depth 10, width 3, beam 12, cap 200, merge `words`:
+
+| run | needs | time | refused | folds | lookalikes fold | shuffled fold | known-different fold |
+|---|---|---|---|---|---|---|---|
+| A run_14c29191729deb3f | off | 92 s | – | 2 | 32/63 (50.8 %) | 28.8 % | 28/53 (52.8 %) |
+| B run_302ce1af65f8a625 | on | 133 s | 10 of 228 | 3 | 16/38 (42.1 %) | 14.2 % | 3/11 (27.3 %) |
+
+Read by Claude: of the 10 refusals 3 are right (Red speaking while inside the
+wolf, twice; the wolf suggesting flowers with no knowledge of where Red goes) and
+7 wrong. Mostly the model wrote where the event ends as its need ("Red runs away
+| red.location=home"), or a need with the wrong value. Knowledge is written with
+the wrong owner ("Red tells the wolf she is going to her grandmother |
+red.knows_wolf_plan=yes"), and when the prior drives an event the model states
+no need for it ("Wolf runs toward the grandmother house" passed). B's
+known-different rate is lower, but on 11 pairs, and A alone sits far from the
+75-run rate (52.8 % against 27.8 %), so run-to-run spread swamps it. Verdict: no
+clear gain at 1.45× the time; the 4B model does not write preconditions well
+enough to keep a fork live. Option kept, off by default, experimental.
+
 ### Endings no longer positional (2026-11-29, `b7e3b10`)
 
 Before: the optional `| end` sat on line 3 of its expansion in every one of 154

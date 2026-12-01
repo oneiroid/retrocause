@@ -97,6 +97,7 @@ to its own graph as the event arrives. `./run.sh` starts everything.
 | Temp | Sampling temperature for expansions |
 | Merge | `words` (default), `facts` (same world, then the future judge), `futures` (judged on grown children), `routes` (the route judge), `rollout` (experimental, not recommended: tellings to the end, aligned), `off` |
 | Rollouts | Mode `rollout` only: tellings per alternative |
+| Needs | Experimental, off by default: each event states the facts it needs (`prompts/branch_needs.chat.txt`) and one the world contradicts is refused, knows_* closed-world. No clear gain in its A/B (NOTES 2026-12-01) |
 | Prune bad branches | The critic, above |
 
 ## Serving
