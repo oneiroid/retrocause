@@ -100,7 +100,7 @@ function wordsVerdict(a, b) {
 }
 
 const DEFAULTS = {
-  depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "words", prune: false, temperature: DEFAULT_TEMPERATURE,
+  depth: 4, width: 3, beam: 8, maxNodes: 60, merge: "words", prune: false, temperature: DEFAULT_TEMPERATURE, needs: false,
 };
 
 // `true` and `false` from older callers: on is "facts".
@@ -204,11 +204,24 @@ function repairLines(content) {
   return out;
 }
 
-function parseAlternatives(content) {
+// With `needs` (prompts/branch_needs.chat.txt) a line is
+// `event | needs | changes | goes on`: the facts the event requires, then the
+// facts it changes. A line with three fields whose last is the mark has left its
+// needs out and carries none.
+function parseAlternatives(content, { needs = false } = {}) {
   const alternatives = [];
   let malformed = 0;
   for (const line of repairLines(content)) {
-    const [event, state, mark] = line.split(FIELD_SEPARATOR);
+    const fields = line.split(FIELD_SEPARATOR);
+    let event;
+    let required = "";
+    let state;
+    let mark;
+    if (needs && (fields.length >= 4 || (fields.length === 3 && !LINE_MARK.test(fields[2])))) {
+      [event, required, state, mark] = fields;
+    } else {
+      [event, state, mark] = fields;
+    }
     if (!event || !state || END_MARK.test(state)) {
       malformed += 1;
       continue;
@@ -216,9 +229,28 @@ function parseAlternatives(content) {
     const label = sentenceCase(event);
     const { pairs } = Facts.parseEffects(state);
     const effects = pairs.length ? Facts.formatEffects(pairs) : "";
-    alternatives.push({ label, expr: exprOf(label), state: effects || state, effects, changes: pairs, ending: END_MARK.test(mark || "") });
+    const alternative = { label, expr: exprOf(label), state: effects || state, effects, changes: pairs, ending: END_MARK.test(mark || "") };
+    if (needs) alternative.needs = NO_NEEDS.test(required || "") ? [] : Facts.parseEffects(required).pairs;
+    alternatives.push(alternative);
   }
   return { alternatives, malformed };
+}
+
+const NO_NEEDS = /^\s*(none|nothing|-)?\s*$/i;
+// Knowledge is closed-world: a character knows only what an event told them, so
+// an unstated knows_* fact is "no". Every other unstated fact is unknown and
+// lets a need through. Without this, "Red ignores the wolf" leaves
+// wolf.knows_destination unstated and the wolf still rushes to the house.
+const CLOSED_WORLD_KEY = /\.knows[a-z_]*$/;
+
+// The needs of an event that the world contradicts: [{ key, need, world }].
+function unmetNeeds(world, needs) {
+  const unmet = [];
+  for (const [key, value] of needs || []) {
+    const held = world.has(key) ? world.get(key) : CLOSED_WORLD_KEY.test(key) ? "no" : undefined;
+    if (held !== undefined && held !== value) unmet.push({ key, need: value, world: world.has(key) ? held : "unstated" });
+  }
+  return unmet;
 }
 
 // How many expansions a run can reach at most, for the progress bar. A run that
@@ -230,7 +262,7 @@ function plannedExpansions({ depth, width, beam, maxNodes }) {
 }
 
 // One model call, for the grower and for the Lab's "propose" list.
-async function proposeAlternatives({ graph, source, width, temperature, client, template, signal, onToken, world = null }) {
+async function proposeAlternatives({ graph, source, width, temperature, client, template, signal, onToken, world = null, needs = false }) {
   const request = expansionRequest(graph, source, width, template, world);
   const completion = await client.chat({
     system: request.system,
@@ -240,7 +272,7 @@ async function proposeAlternatives({ graph, source, width, temperature, client, 
     signal,
     onToken,
   });
-  const { alternatives, malformed } = parseAlternatives(completion.content);
+  const { alternatives, malformed } = parseAlternatives(completion.content, { needs });
   return { ...request, ...completion, alternatives, malformed };
 }
 
@@ -264,6 +296,7 @@ async function growGraph({
   merge = DEFAULTS.merge,
   prune = DEFAULTS.prune,
   temperature = DEFAULTS.temperature,
+  needs = DEFAULTS.needs,
   concurrency = FALLBACK_CONCURRENCY,
   runId = null,
   signal = null,
@@ -294,6 +327,8 @@ async function growGraph({
     withoutFacts: 0,
     pruned: 0,
     nullTransitions: 0,
+    needsStated: 0,
+    needsRefused: 0,
     malformed: 0,
     truncated: 0,
     expansions: 0,
@@ -645,8 +680,9 @@ async function growGraph({
     progress();
     const known = worlds.get(item.id);
     const proposal = await proposeAlternatives({
-      graph, source, width, temperature, client, template: templates.branch, signal: internal.signal,
+      graph, source, width, temperature, client, template: needs ? templates.branchNeeds : templates.branch, signal: internal.signal,
       world: known && known.size ? known : null,
+      needs,
       onToken: (piece, text) => {
         entry.text = text;
         entry.tokens += 1;
@@ -672,6 +708,19 @@ async function growGraph({
     trace.push(record);
 
     let kept = proposal.alternatives;
+    if (needs) {
+      const sourceWorld = worlds.get(item.id) || new Map();
+      record.refused = [];
+      kept = kept.filter((candidate) => {
+        if (candidate.needs.length) stats.needsStated += 1;
+        const unmet = unmetNeeds(sourceWorld, candidate.needs);
+        if (!unmet.length) return true;
+        stats.needsRefused += 1;
+        record.refused.push({ label: candidate.label, unmet });
+        onEvent({ type: "refused", from: item.id, label: candidate.label, unmet });
+        return false;
+      });
+    }
     if (critic && kept.length) {
       const review = await critic(proposal.story, kept);
       stats.tokens += review.tokens;
@@ -758,7 +807,7 @@ async function growGraph({
 }
 
 module.exports = {
-  growGraph, proposeAlternatives, parseAlternatives, exprOf, storySoFar, expansionRequest,
+  growGraph, proposeAlternatives, parseAlternatives, unmetNeeds, exprOf, storySoFar, expansionRequest,
   plannedExpansions, mergeMode, DEFAULTS, MERGE_MODES, NEAR_FACTS, MIN_FUTURES, WORDS_THRESHOLD, TOKENS_PER_ALTERNATIVE,
   wordsVerdict, VETO_KEY, ADJACENT_SIMILARITY,
 };

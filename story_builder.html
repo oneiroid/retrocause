@@ -123,6 +123,7 @@
           </select>
         </label>
         <label class="check" title="One more model call per expansion: drops alternatives it finds contradictory, static or off-story. Slower, and it does cut good ones."><input id="growPrune" type="checkbox">Prune bad branches</label>
+        <label class="check" title="Each event also states the facts it needs; an event whose needs the world contradicts is refused (a character knows only what it was told). Experimental, 2026-12-01."><input id="growNeeds" type="checkbox">Events state their needs</label>
         <div class="button-row">
           <button id="autoGrowBtn" type="button" class="primary">Grow</button>
           <button id="stopGrowBtn" type="button" class="danger" disabled>Stop</button>

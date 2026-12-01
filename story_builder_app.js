@@ -1108,6 +1108,7 @@
       temperature: +el.growTemperature.value,
       merge: el.growMerge.value,
       prune: el.growPrune.checked,
+      needs: el.growNeeds.checked,
       rollouts: +el.growRollouts.value || 1
     };
   }
@@ -1220,6 +1221,8 @@
       scheduleGrowRender();
     } else if (event.type === "pruned") {
       growLogLine(`x ${event.label} (${event.reason})`);
+    } else if (event.type === "refused") {
+      growLogLine(`x ${event.label} (needs ${event.unmet.map((u) => `${u.key}=${u.need}, world ${u.world}`).join("; ")})`);
     } else if (event.type === "expansion") {
       logPrompts([expansionEntry("grow", event.record)]);
     }

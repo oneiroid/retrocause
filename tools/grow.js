@@ -6,7 +6,7 @@
 // the server's slots and prompt caching is on, so a rerun gives another graph.
 //
 //   npm run grow -- --story red --from red_woods --depth 4 --width 3 --beam 8 \
-//                   --max-nodes 60 [--merge words|futures|facts|routes|off] [--no-merge] [--prune yes] [--temperature 0.9]
+//                   --max-nodes 60 [--merge words|futures|facts|routes|off] [--no-merge] [--prune yes] [--needs yes] [--temperature 0.9]
 
 "use strict";
 
@@ -23,7 +23,7 @@ const { growByRollouts } = require(path.join(REPO, "rollout_grower.js"));
 const PROMPT_DIR = path.join(REPO, "prompts");
 const TEMPLATE_FILES = {
   branch: "branch.chat", same: "same.chat", future: "future.chat", futures: "futures.chat", critic: "critic.chat",
-  rollout: "rollout.chat",
+  rollout: "rollout.chat", branchNeeds: "branch_needs.chat",
 };
 const GRAPH_FILE = "grown_graph.json";
 const MANIFEST_FILE = "growth_manifest.json";
@@ -107,6 +107,7 @@ async function main() {
   }
   if (args.merge !== undefined) params.merge = args.merge === false ? "off" : args.merge;
   if (args.prune !== undefined) params.prune = args.prune !== false && args.prune !== "no";
+  if (args.needs !== undefined) params.needs = args.needs !== false && args.needs !== "no";
 
   let lastLine = 0;
   // Ctrl-C stops the run the way the Lab's Stop does: what grew is written to
@@ -127,6 +128,7 @@ async function main() {
       if (event.type === "merge") console.log(`= ${event.how} "${event.label}" -> ${event.into}${event.pYes == null ? "" : ` P=${event.pYes.toFixed(2)}`}`);
       if (event.type === "collapse") console.log(`= same futures${event.byWords ? " by words" : ""} "${event.label}" folded into ${event.into} ${event.byWords ? "overlap" : "P"}=${event.pYes.toFixed(2)}`);
       if (event.type === "pruned") console.log(`x pruned (${event.reason}) ${event.label}`);
+      if (event.type === "refused") console.log(`x needs unmet ${event.label}: ${event.unmet.map((u) => `${u.key}=${u.need} (world: ${u.world})`).join(", ")}`);
       if (event.type === "progress" && Date.now() - lastLine > 5000) {
         lastLine = Date.now();
         console.log(`… ${event.stats.expansions}/${event.planned} expansions, ${event.stats.created} nodes, ${event.tokensPerSecond.toFixed(0)} tok/s, ${(event.elapsedMs / 1000).toFixed(0)}s`);

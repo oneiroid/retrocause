@@ -80,6 +80,7 @@ function growParams(body) {
     maxNodes: Math.min(positiveInt(body.maxNodes, DEFAULTS.maxNodes), MAX_UI_NODES),
     merge: mergeMode(body.merge === undefined ? DEFAULTS.merge : body.merge),
     prune: body.prune === undefined ? DEFAULTS.prune : !!body.prune,
+    needs: body.needs === undefined ? DEFAULTS.needs : !!body.needs,
     temperature: positiveNumber(body.temperature, DEFAULTS.temperature),
     // Rollout mode only: tellings per alternative, and events per telling.
     rollouts: Math.min(positiveInt(body.rollouts, DEFAULT_ROLLOUTS), MAX_ROLLOUTS),
