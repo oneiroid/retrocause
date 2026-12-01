@@ -86,6 +86,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `prompts/future.chat.txt` | Future judge system prompt (mode `facts`), with worked examples |
 | `prompts/futures.chat.txt` | Grown-futures judge (mode `futures`): could each one's found next events follow the other? |
 | `prompts/same.chat.txt` | Route judge system prompt (mode `routes`), with two worked examples |
+| `prompts/branch_needs.chat.txt` | Expansion prompt for the experimental `needs` option: `event \| needs \| changes \| mark`; `grower.js` refuses events whose needs the world contradicts (`unmetNeeds`) |
 | `prompts/critic.chat.txt` | Critic system prompt |
 | `prompts/rollout.chat.txt` | Rollout prompt (mode `rollout`): the rest of the story, `event \| changes` per line (`{{maxEvents}}`) |
 | `tools/grow.js` | `runGrow`: one recorded run to `runs/<runId>/` (graph, manifest, trace), shared by the bridge and the CLI |
