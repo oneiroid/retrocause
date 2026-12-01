@@ -556,6 +556,30 @@ as experimental and not recommended; `words` stays the default. The lesson kept
 for growth: the small model should only take short local steps and never carry a
 whole story, so that convergence has to come from the state, not from its prior.
 
+### Shared words against chance (2026-12-01, `tools/words_null.js`, no model)
+
+The test the rollout re-read showed was missing: how often does `words` fold pairs
+it should not? Over 75 finished forward runs on the laptop (all but the 6
+rollout runs), pairs of expanded, unrelated lookalikes (event words ≥ 0.5):
+
+| group | pairs | fold under `words` | mean overlap |
+|---|---|---|---|
+| lookalikes, own next events | 1484 | 27.7 % | 0.29 |
+| same pairs, B's next events from a random unrelated node at the same depth | 29680 | 12.1 % | 0.23 |
+| lookalikes whose own facts differ on a situation fact (both sides stated) | 763 | **27.8 %** | 0.28 |
+
+Next events carry something over a random node's (27.7 % against 12.1 %), but
+pairs the model's own facts call different fold exactly as often as all
+lookalikes. Of about 37 such pairs read by Claude, some 30 differ for real (the
+wolf at the house or in the woods, the grandmother eaten or not, the wolf dead or
+alive) and the rest are fact drift (woods / deeper_woods). Example: "Red reaches
+the grandmother house" with the grandmother inside the wolf and with her at home
+grow "the woodcutter arrives; Red knocks on the door" in both (overlap 0.63). The
+next events the model writes follow where in the tale the node is, not what is
+true there. So `words` cannot tell different states apart; its precision in runs
+comes from the facts veto before it, not from the futures. The 18 `true`/`false`
+merge runs carry no conflicting facts, so they add to the first two rows only.
+
 ### Endings no longer positional (2026-11-29, `b7e3b10`)
 
 Before: the optional `| end` sat on line 3 of its expansion in every one of 154

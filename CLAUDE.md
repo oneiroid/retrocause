@@ -91,6 +91,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `tools/grow.js` | `runGrow`: one recorded run to `runs/<runId>/` (graph, manifest, trace), shared by the bridge and the CLI |
 | `tools/grow_server.js` | `npm run grow:serve` — loopback bridge (:8081) behind the Lab panel. `/grow` and `/propose` stream NDJSON; closing the request stops the run. Also `/health`, `/prompt`, `/prompts`, `/runs`, `/runs/:id` |
 | `tools/rollout_report.js` | `node tools/rollout_report.js runs/<runId>`: a rollout run as markdown (counters, pull, every rejoin with its run, every telling) |
+| `tools/words_null.js` | Does `words` beat chance: fold rates of lookalikes, of the same pairs with shuffled next events, and of pairs whose facts differ; no model |
 | `tools/words_offline.js` | Which further folds mode `words` would make in a finished run under looser facts prefilters; no model |
 | `tools/serve_model.sh` | Starts `llama-server` with the grower's flags (16 slots, shared context) |
 | `tools/lab.sh`, `run.sh` | One command for the model server, the bridge and the page |
