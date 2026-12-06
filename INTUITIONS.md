@@ -281,6 +281,14 @@ Propp-function structure; seed the grower with tale types from several
 cultures and check whether grown convergence nodes fall on Propp
 functions.
 
+First probe (2026-12-06, `experiments/NOTES.md`): 60 ATU Tales of Magic
+summaries labelled into Propp-like blocks with debts (`blocks.js`). Closers
+find their openers far more often than under any wrong pairing, and tales end
+more often when nothing is owed, but the open debts do not predict the next
+block beyond the last one (held-out gain −0.002 nats/step). On this sample,
+the move structure constrains endings, not continuations. One labeller, who
+designed the blocks: the claim stays `open`.
+
 ---
 
 ## Open questions
