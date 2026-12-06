@@ -94,6 +94,8 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `tools/rollout_report.js` | `node tools/rollout_report.js runs/<runId>`: a rollout run as markdown (counters, pull, every rejoin with its run, every telling) |
 | `tools/words_null.js` | Does `words` beat chance: fold rates of lookalikes, of the same pairs with shuffled next events, and of pairs whose facts differ; no model |
 | `tools/words_offline.js` | Which further folds mode `words` would make in a finished run under looser facts prefilters; no model |
+| `blocks.js` | Story blocks after Propp: 17 functions plus OTHER, five that open a debt (HARM, LACK, FORBID, TASK, FORETELL) and five that settle one; `debtTrace` gives the stack of open debts before each step. Dual-mode, no model |
+| `tools/myth_h1.js` | H1: does the open-debt stack predict a tale's next block beyond the last block? Held-out log-loss against bigram, trigram and the 23 wrong pairings; labels in `experiments/myth/` (rules: `GUIDE.md`). `tools/myth_power.js` is its power check |
 | `tools/serve_model.sh` | Starts `llama-server` with the grower's flags (16 slots, shared context) |
 | `tools/lab.sh`, `run.sh` | One command for the model server, the bridge and the page |
 | `experiments/NOTES.md` | Running log: every config that produced a number. `ARCHIVE_base_models.md` holds the base-model era |

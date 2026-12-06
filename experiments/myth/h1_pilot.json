@@ -1,0 +1,57 @@
+{
+  "file": "experiments/myth/labels_pilot.txt",
+  "splits": 100,
+  "seed": 1,
+  "describe": {
+    "tales": 60,
+    "steps": 694,
+    "endEmpty": 24,
+    "closers": 112,
+    "unmatched": 19,
+    "settled": {
+      "harm->MEND": 34,
+      "task->SOLVE": 22,
+      "forbid->TRANSGRESS": 11,
+      "lack->MEND": 12,
+      "foretell->FULFIL": 9,
+      "task->FAIL": 5
+    },
+    "leftOpen": {
+      "harm": 41,
+      "task": 4,
+      "lack": 14,
+      "foretell": 2,
+      "forbid": 6
+    }
+  },
+  "loss": {
+    "unigram": {
+      "mean": 2.775752873748583,
+      "sd": 0.026349236339207695
+    },
+    "bigram": {
+      "mean": 2.576812428397582,
+      "sd": 0.03184485422036487
+    },
+    "stack": {
+      "mean": 2.5784216373841424,
+      "sd": 0.03292532226046493
+    },
+    "trigram": {
+      "mean": 2.575073589921041,
+      "sd": 0.033030207118807865
+    }
+  },
+  "gain": {
+    "stack": -0.0016092089865581195,
+    "sdOverSplits": 0.007414279983663674,
+    "trigram": 0.0017388384765411047
+  },
+  "permutation": {
+    "wrongPairings": 23,
+    "beatenBy": 12,
+    "bestWrong": 0.000244095267669997,
+    "meanWrong": -0.001463506289271226
+  },
+  "pass": false
+}

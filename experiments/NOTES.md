@@ -622,3 +622,56 @@ from 1 to 9. One new slip: 3 lines in W dropped the first pipe but kept the mark
 ("red speaks to wolf red.suspicious=true | goes on"), giving fact-less nodes, one
 of which made a false fold. The repair now splits those. Fold precision in W, X is
 below U's; two runs are too few to blame the prompt.
+
+---
+
+## 2026-12-06: myth blocks, pilot H1 (no model) — fails
+
+Question: can base stories be blocks that continuations are built from? The
+representation (`blocks.js`): 17 story functions after Propp plus OTHER. Five
+open a debt (HARM, LACK, FORBID, TASK, FORETELL), five settle one (TRANSGRESS →
+forbid, SOLVE/FAIL → task, MEND → harm or lack, FULFIL → foretell), the rest
+change none. A node's abstract state is its stack of open debts; a move is an
+opener and what settles it. The pairing was fixed before any fitting.
+
+Data: ATU plot summaries from trilogy (`data/atu_df.csv`, CC BY-SA). 60 of the
+200 Tales of Magic summaries of 60–450 words, labelled by Claude with the rules in
+`experiments/myth/GUIDE.md`: 634 blocks, 694 steps with END. The ATU motif
+chains (`atu_seq.csv`) were no use: median 1 motif per type, 230 types with ≥ 4.
+
+**H1, pre-registered:** the top open debt plus the last block predicts the next
+block better than the last block alone, by ≥ 0.1 nats/step held out, and better
+than every one of the 23 wrong pairings of closers to debts.
+`node tools/myth_h1.js --splits 100` (2-fold by tale, interpolation weights by
+5-fold CV inside the training half), `experiments/myth/h1_pilot.json`:
+
+| model | held-out nats/step |
+|---|---|
+| unigram | 2.776 |
+| bigram (last block) | 2.577 |
+| stack (last block + top debt) | 2.578 |
+| trigram (last two blocks) | 2.575 |
+
+Stack gain −0.002 (sd over splits 0.007); 12 of 23 wrong pairings do as well.
+**H1 fails.** Knowing what the story still owes does not predict the next block
+beyond the last block. More context of any kind does not either (trigram +0.002).
+
+Power (`tools/myth_power.js`): 60 tales generated from the pilot's own (last,
+top) → next counts, where the stack matters by construction, give a gain of
+0.094 (sd 0.019); 240 give 0.247. Those counts are in-sample, so this is an upper
+bound, but an effect of that size would have shown at n = 60.
+
+What does hold, descriptive and partly true by definition (one cannot solve a
+task nobody set): under the true pairing 19 of 112 closers find nothing to
+settle, against 38 to 95 for the 23 wrong pairings, and 24 of 60 tales end with
+nothing owed against at most 16. END is twice as likely with nothing owed (14.6 %
+of steps) as with a debt open (7.7 %). So the debts are real bookkeeping and say
+*whether* the story may end, but not *what comes next*. 41 HARMs are left open:
+HARM is broad (threats count), and PUNISH, not MEND, is often how a harm is
+answered, which the pairing does not count.
+
+Caveats: one labeller, who also designed the blocks, both after Propp; Tales of
+Magic only; summaries, not tellings. Next, in order: a second labeller on the
+same 60 (the 4B on the laptop, calibrated on ProppLearner's 15 gold-labelled
+tales, CC BY, which the cloud container cannot download); only then more tales.
+A revised pairing (PUNISH settles harm) must be fixed before it sees new tales.
