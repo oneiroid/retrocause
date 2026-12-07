@@ -1,0 +1,219 @@
+#!/usr/bin/env node
+// Reads what tools/myth_retell.js wrote and tests the three predictions fixed
+// in experiments/NOTES.md (2026-12-07) before the data. No model.
+//
+//   node tools/myth_retell_report.js experiments/myth_retell [chains_<model>.jsonl] [--json out.json]
+//
+// P1 stability: drift per generation, 1 − Jaccard of content words of gen k−1
+//    and gen k, mean over gens 2..G, by group.
+// P2 repair: for Ts and Rs, gen-1 sentences aligned to the unshuffled original
+//    (best content-word Jaccard ≥ 0.15), Kendall tau of the aligned order,
+//    against the shuffled input's tau.
+// P3 convergence: mean Jaccard between chains at gen 0 and at gen G, within
+//    and across groups; and a tale-vs-record classifier on surface features,
+//    trained on the pool's originals, scoring every generation.
+
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { sentences } = require("./myth_retell.js");
+
+const STOP = new Set(("a an the and or but if then so of to in on at by for with from into onto upon over under about as is was were be been being am are " +
+  "it its he him his she her they them their we us our you your i me my mine this that these those there here who whom which what when where why how " +
+  "not no nor do did does done have has had having will would shall should can could may might must said say says went go goes come came one all any " +
+  "some very just also than too out up down off again more most such own same other only now once after before while until because himself herself " +
+  "themselves itself myself upon unto thee thou thy ye hath doth did dost shalt wilt").split(/\s+/));
+
+function stem(w) {
+  return w.replace(/(ings?|edly|ed|es|s|ly)$/, "").slice(0, 7);
+}
+function content(text) {
+  return new Set((text.toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length > 2 && !STOP.has(w)).map(stem));
+}
+function jaccard(a, b) {
+  let i = 0;
+  for (const x of a) if (b.has(x)) i++;
+  const u = a.size + b.size - i;
+  return u ? i / u : 0;
+}
+const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN);
+const sd = (xs) => { const m = mean(xs); return Math.sqrt(mean(xs.map((x) => (x - m) ** 2))); };
+const f2 = (x) => (Number.isFinite(x) ? x.toFixed(3) : "  —  ");
+
+function kendall(order) {
+  let c = 0, d = 0;
+  for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) {
+    if (order[i] < order[j]) c++; else if (order[i] > order[j]) d++;
+  }
+  return c + d ? (c - d) / (c + d) : NaN;
+}
+
+// Surface features, per 100 words unless said. Chosen to be about telling, not topic.
+const MONTHS = /\b(january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|o'clock)\b/gi;
+const NUMS = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|hundred|thousand|pounds?|shillings?|pence|s\.|d\.)\b/gi;
+function features(text) {
+  const toks = text.match(/[A-Za-z']+/g) || [];
+  const n = Math.max(1, toks.length);
+  const per = (k) => (100 * k) / n;
+  const ss = sentences(text);
+  let names = 0;
+  for (const s of ss) {
+    const w = s.match(/[A-Za-z']+/g) || [];
+    for (let i = 1; i < w.length; i++) if (/^[A-Z][a-z]/.test(w[i]) && !/^(I|God|Lord|Sir|Mr|Mrs|King|Queen|Prince|Princess)$/.test(w[i])) names++;
+  }
+  const low = toks.map((t) => t.toLowerCase());
+  const count = (set) => low.filter((t) => set.has(t)).length;
+  const quoted = (text.match(/["“”][^"“”]{2,}["“”]|'[^']{8,}'/g) || []).join(" ").split(/\s+/).length;
+  return {
+    numbers: per((text.match(NUMS) || []).length + (text.match(MONTHS) || []).length),
+    names: per(names),
+    first: per(count(new Set(["i", "me", "my", "we", "us", "our", "mine"]))),
+    third: per(count(new Set(["he", "she", "him", "her", "his", "they", "them", "their"]))),
+    speech: Math.min(1, quoted / n),
+    sentLen: n / Math.max(1, ss.length),
+    then: per(count(new Set(["then", "when", "so", "after", "soon"]))),
+    three: per(count(new Set(["three", "third", "twice", "thrice", "again"]))),
+    affect: per(count(new Set(["fear", "afraid", "joy", "glad", "sad", "wept", "cried", "angry", "terrible", "wonderful", "beautiful", "evil", "kind", "cruel", "happy", "happily", "love", "loved", "death", "dead", "died", "kill", "killed", "magic"]))),
+  };
+}
+const FEATS = Object.keys(features("A b."));
+
+// Logistic regression, z-scored features, L2, plain gradient descent.
+function fitLogit(X, y, l2 = 0.01, steps = 3000, lr = 0.1) {
+  const d = X[0].length;
+  const mu = Array.from({ length: d }, (_, j) => mean(X.map((x) => x[j])));
+  const sg = Array.from({ length: d }, (_, j) => sd(X.map((x) => x[j])) || 1);
+  const Z = X.map((x) => x.map((v, j) => (v - mu[j]) / sg[j]));
+  const w = new Array(d).fill(0); let b = 0;
+  for (let s = 0; s < steps; s++) {
+    const gw = new Array(d).fill(0); let gb = 0;
+    Z.forEach((z, i) => {
+      const p = 1 / (1 + Math.exp(-(b + z.reduce((a, v, j) => a + v * w[j], 0))));
+      const e = p - y[i];
+      gb += e; z.forEach((v, j) => { gw[j] += e * v; });
+    });
+    b -= (lr * gb) / Z.length;
+    for (let j = 0; j < d; j++) w[j] -= lr * (gw[j] / Z.length + l2 * w[j]);
+  }
+  const score = (x) => 1 / (1 + Math.exp(-(b + x.reduce((a, v, j) => a + ((v - mu[j]) / sg[j]) * w[j], 0))));
+  return { w, b, score };
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  const dir = argv[0] || "experiments/myth_retell";
+  const jsonOut = argv.includes("--json") ? argv[argv.indexOf("--json") + 1] : null;
+  const chainFile = argv[1] && !argv[1].startsWith("--") ? argv[1] : fs.readdirSync(dir).find((f) => /^chains_.*\.jsonl$/.test(f));
+  const read = (f) => fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const starts = read("starts.jsonl");
+  const pool = read("pool.jsonl");
+  const rows = read(chainFile);
+  const G = Math.max(...rows.map((r) => r.gen));
+  const groups = ["T", "R", "D", "Ts", "Rs"];
+  const byChain = new Map(starts.map((s) => [s.chain, [s.text]]));
+  for (const r of rows) byChain.get(r.chain)[r.gen] = r.text;
+  const complete = [...byChain].filter(([, t]) => t.length === G + 1 && t.every(Boolean));
+  const groupOf = new Map(starts.map((s) => [s.chain, s.group]));
+  const out = { chainFile, G, chains: complete.length };
+  console.log(`# Myth retell report: ${chainFile}, ${complete.length} complete chains, ${G} generations\n`);
+
+  // Lengths, to see that nothing just shrank.
+  console.log("## Lengths (words): start → last gen, mean by group\n");
+  for (const g of groups) {
+    const cs = complete.filter(([c]) => groupOf.get(c) === g);
+    const w = (t) => t.split(/\s+/).length;
+    console.log(`- ${g}: ${mean(cs.map(([, t]) => w(t[0]))).toFixed(0)} → ${mean(cs.map(([, t]) => w(t[G]))).toFixed(0)}`);
+  }
+
+  // P1
+  console.log("\n## P1 stability: drift per generation (1 − Jaccard of gen k−1, k)\n");
+  console.log("| group | gen 0→1 | mean gens 2.." + G + " | sd over chains | retained at gen " + G + " (Jaccard with gen 0) |");
+  console.log("|---|---|---|---|---|");
+  out.P1 = {};
+  for (const g of groups) {
+    const cs = complete.filter(([c]) => groupOf.get(c) === g).map(([, t]) => t.map(content));
+    const first = cs.map((t) => 1 - jaccard(t[0], t[1]));
+    const later = cs.map((t) => mean(t.slice(2).map((s, i) => 1 - jaccard(t[i + 1], s))));
+    const kept = cs.map((t) => jaccard(t[0], t[G]));
+    out.P1[g] = { first: mean(first), later: mean(later), sd: sd(later), kept: mean(kept), perChain: later };
+    console.log(`| ${g} | ${f2(mean(first))} | ${f2(mean(later))} | ${f2(sd(later))} | ${f2(mean(kept))} |`);
+  }
+
+  // P2
+  console.log("\n## P2 repair: Kendall tau of sentence order against the original\n");
+  const original = new Map(starts.filter((s) => s.group === "T" || s.group === "R").map((s) => [s.id, s.text]));
+  out.P2 = {};
+  for (const g of ["Ts", "Rs"]) {
+    const res = [];
+    for (const s of starts.filter((x) => x.group === g)) {
+      const t = byChain.get(s.chain);
+      if (!t[1]) continue;
+      const orig = sentences(original.get(s.id)).map(content);
+      const align = (text) => sentences(text).map(content).map((c) => {
+        let best = -1, bj = 0.15;
+        orig.forEach((o, i) => { const j = jaccard(c, o); if (j > bj) { bj = j; best = i; } });
+        return best;
+      }).filter((i) => i >= 0);
+      const inTau = kendall(align(t[0]));
+      const g1 = align(t[1]);
+      res.push({ id: s.id, input: inTau, gen1: kendall(g1), aligned: g1.length, of: orig.length });
+    }
+    const gain = res.map((r) => r.gen1 - r.input).filter(Number.isFinite);
+    out.P2[g] = { input: mean(res.map((r) => r.input)), gen1: mean(res.map((r) => r.gen1)), gain: mean(gain), sd: sd(gain), aligned: mean(res.map((r) => r.aligned / r.of)), res };
+    console.log(`- ${g}: input tau ${f2(out.P2[g].input)}, gen-1 tau ${f2(out.P2[g].gen1)}, gain ${f2(out.P2[g].gain)} (sd ${f2(out.P2[g].sd)}), sentences aligned ${(100 * out.P2[g].aligned).toFixed(0)}%`);
+  }
+
+  // P3 between-chain similarity
+  console.log("\n## P3 convergence: mean Jaccard between chains, gen 0 → gen " + G + "\n");
+  out.P3 = {};
+  const pair = (A, B, gen) => {
+    const v = [];
+    A.forEach(([ca, ta], i) => B.forEach(([cb, tb], j) => { if (ca !== cb && (A !== B || j > i)) v.push(jaccard(content(ta[gen]), content(tb[gen]))); }));
+    return mean(v);
+  };
+  const core = ["T", "R", "D"];
+  for (let i = 0; i < core.length; i++) for (let j = i; j < core.length; j++) {
+    const A = complete.filter(([c]) => groupOf.get(c) === core[i]);
+    const B = complete.filter(([c]) => groupOf.get(c) === core[j]);
+    const k = `${core[i]}-${core[j]}`;
+    out.P3[k] = { gen0: pair(A, B, 0), genG: pair(A, B, G) };
+    console.log(`- ${k}: ${f2(out.P3[k].gen0)} → ${f2(out.P3[k].genG)}`);
+  }
+
+  // Classifier: tale vs record on surface features, trained on pool originals not used as starts.
+  console.log("\n## Tale-likeness: P(tale) from surface features, by generation\n");
+  const used = new Set(starts.map((s) => s.id));
+  const train = pool.filter((p) => !used.has(p.id));
+  const X = train.map((p) => FEATS.map((k) => features(p.text)[k]));
+  const y = train.map((p) => (p.group === "T" ? 1 : 0));
+  const m = fitLogit(X, y);
+  // In-sample accuracy is optimistic; the held-out starts give the honest figure.
+  const acc = mean(starts.filter((s) => ["T", "R", "D"].includes(s.group)).map((s) => (m.score(FEATS.map((k) => features(s.text)[k])) > 0.5) === (s.group === "T") ? 1 : 0));
+  console.log(`trained on ${train.length} originals (${y.filter(Boolean).length} tales); held-out accuracy on the 24 unshuffled starts ${(100 * acc).toFixed(0)}%`);
+  console.log("weights (z-scored): " + FEATS.map((k, j) => `${k} ${m.w[j] >= 0 ? "+" : ""}${m.w[j].toFixed(2)}`).join(", ") + "\n");
+  console.log("| group | " + Array.from({ length: G + 1 }, (_, g) => `gen ${g}`).join(" | ") + " |");
+  console.log("|---|" + "---|".repeat(G + 1));
+  out.tale = { acc, weights: Object.fromEntries(FEATS.map((k, j) => [k, m.w[j]])) };
+  for (const g of groups) {
+    const cs = complete.filter(([c]) => groupOf.get(c) === g);
+    const row = Array.from({ length: G + 1 }, (_, gen) => mean(cs.map(([, t]) => m.score(FEATS.map((k) => features(t[gen])[k])))));
+    out.tale[g] = row;
+    console.log(`| ${g} | ${row.map(f2).join(" | ")} |`);
+  }
+  console.log("\n## Feature means by generation (per 100 words)\n");
+  console.log("| group | feature | gen 0 | gen 1 | gen " + G + " |\n|---|---|---|---|---|");
+  out.features = {};
+  for (const g of ["T", "R", "D"]) {
+    const cs = complete.filter(([c]) => groupOf.get(c) === g);
+    for (const k of FEATS) {
+      const v = [0, 1, G].map((gen) => mean(cs.map(([, t]) => features(t[gen])[k])));
+      out.features[`${g}.${k}`] = v;
+      console.log(`| ${g} | ${k} | ${v.map(f2).join(" | ")} |`);
+    }
+  }
+  if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
+}
+
+if (require.main === module) main();
+module.exports = { content, jaccard, kendall, features };
