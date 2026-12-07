@@ -79,6 +79,28 @@ function features(text) {
 }
 const FEATS = Object.keys(features("A b."));
 
+
+// Shape measures, fixed 2026-12-08 before the instruct run (NOTES).
+const OPENER = /^(?:["'“‘]?\s*)(?:(?:once|long ago|long, long ago|in (?:the )?(?:old|olden) (?:days|times))\b|there (?:once )?(?:was|were|lived|is)\b|an? [a-z]+)/i;
+function shape(text) {
+  const ss = sentences(text);
+  const toks = (s) => (s.toLowerCase().match(/[a-z']+/g) || []);
+  const s1 = ss.length && (OPENER.test(ss[0]) || /\b(?:there (?:once )?(?:was|were|lived)|once upon)\b/i.test(ss[0])) ? 1 : 0;
+  const heads = new Map();
+  for (const s of ss) { const t = toks(s).slice(0, 2).join(" "); if (t.includes(" ")) heads.set(t, (heads.get(t) || 0) + 1); }
+  const s2 = Math.max(0, ...heads.values()) >= 3 ? 1 : 0;
+  let s3 = NaN;
+  if (ss.length >= 4) {
+    const c = ss.map(content);
+    const mid = c.slice(1, -1).map((m) => jaccard(c[c.length - 1], m));
+    s3 = jaccard(c[c.length - 1], c[0]) - mean(mid);
+  }
+  const f = features(text);
+  return { S1: s1, S2: s2, S3: s3, S4: f.third / Math.max(1e-9, f.first + f.third), S5: f.numbers + f.names };
+}
+const SHAPES = ["S1", "S2", "S3", "S4", "S5"];
+const meanOk = (xs) => mean(xs.filter(Number.isFinite));
+
 // Logistic regression, z-scored features, L2, plain gradient descent.
 function fitLogit(X, y, l2 = 0.01, steps = 3000, lr = 0.1) {
   const d = X[0].length;
@@ -212,8 +234,41 @@ function main() {
       console.log(`| ${g} | ${k} | ${v.map(f2).join(" | ")} |`);
     }
   }
+
+  // Shapes and P4.
+  console.log("\n## Shapes (P4): pool gap, then by generation\n");
+  out.shapes = {};
+  const poolBy = (g) => pool.filter((p) => p.group === g).map((p) => shape(p.text));
+  const pT = poolBy("T"), pRec = [...poolBy("R"), ...poolBy("D")];
+  const kept = [];
+  for (const k of SHAPES) {
+    const a = pT.map((x) => x[k]).filter(Number.isFinite), b = pRec.map((x) => x[k]).filter(Number.isFinite);
+    const gap = mean(a) - mean(b), psd = sd([...a, ...b]);
+    const ok = Math.abs(gap) >= psd / 2;
+    if (ok) kept.push(k);
+    out.shapes[k] = { poolT: mean(a), poolRec: mean(b), sd: psd, kept: ok };
+    console.log(`- ${k}: pool tales ${f2(mean(a))}, records ${f2(mean(b))}, sd ${f2(psd)} → ${ok ? "kept" : "dropped (gap < sd/2)"}`);
+  }
+  console.log("\n| group | " + SHAPES.map((k) => `${k} gen 0 → ${G}`).join(" | ") + " |\n|---|" + "---|".repeat(SHAPES.length));
+  const shapeRow = {};
+  for (const g of ["T", "R", "D"]) {
+    const cs = complete.filter(([c]) => groupOf.get(c) === g);
+    shapeRow[g] = Object.fromEntries(SHAPES.map((k) => [k, Array.from({ length: G + 1 }, (_, gen) => meanOk(cs.map(([, t]) => shape(t[gen])[k])))]));
+    console.log(`| ${g} | ` + SHAPES.map((k) => `${f2(shapeRow[g][k][0])} → ${f2(shapeRow[g][k][G])}`).join(" | ") + " |");
+  }
+  out.shapes.rows = shapeRow;
+  console.log("\nP4, share of the gen-0 gap to T closed by gen " + G + " (kept measures only):\n");
+  const verdict = {};
+  for (const g of ["R", "D"]) {
+    const fr = kept.map((k) => { const v = shapeRow[g][k], t0 = shapeRow.T[k][0]; return [k, (v[G] - v[0]) / (t0 - v[0])]; });
+    const tMove = kept.map((k) => { const v = shapeRow.T[k], g0 = shapeRow[g][k][0]; return Math.abs(v[G] - v[0]) / Math.abs(v[0] - g0); });
+    const n = fr.filter(([, x]) => x >= 0.5).length;
+    verdict[g] = { closed: Object.fromEntries(fr), tMove: mean(tMove), pass: n >= 3 && mean(tMove) < mean(fr.map(([, x]) => Math.abs(x))) };
+    console.log(`- ${g}: ` + fr.map(([k, x]) => `${k} ${f2(x)}`).join(", ") + ` | T moved ${f2(mean(tMove))} of the gap | ${n} of ${kept.length} ≥ 0.5 → ${verdict[g].pass ? "PASS" : "FAIL"}`);
+  }
+  out.P4 = verdict;
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 }
 
 if (require.main === module) main();
-module.exports = { content, jaccard, kendall, features };
+module.exports = { content, jaccard, kendall, features, shape };

@@ -649,3 +649,24 @@ Predictions, fixed now:
   moves toward them.
 Any of the three can fail. Known confound for P1: the model may have read the
 tales (familiarity is not shape). Shrinking is not an effect: lengths are held.
+
+### 2026-12-08: shape measures, fixed before the instruct-model run
+
+The base-model run (below, once its file lands) was read by eye before any
+shape measure existed, so it cannot test one. Fixed now, before the
+Qwen3-4B-Instruct chains exist; computed by `tools/myth_retell_report.js`:
+
+- **S1 introduction opening:** the first sentence brings someone on with an
+  indefinite or formula opening (`there was/lived`, `once`, `long ago`, or the
+  text opens with `A`/`An` + noun). Share of texts.
+- **S2 repetition:** some sentence opening (first two words, lowercased) is
+  shared by ≥ 3 sentences of the text. Share of texts.
+- **S3 ring:** content-word Jaccard of the last sentence with the first, minus
+  its mean with the middle sentences. Above 0: the ending returns to the start.
+- **S4 third person:** third-person over first- plus third-person pronouns.
+- **S5 particulars:** numbers, dates and capitalised names per 100 words.
+
+Prediction **P4**: over five generations R and D move toward T's gen-0 values on
+S1–S5 by at least half the gen-0 gap on three of the five, while T moves less
+than R and D. The gaps are first measured on the 1,900 pool originals (no chain
+data); a measure whose T–record gap is under its pool sd/2 is dropped as blind.
