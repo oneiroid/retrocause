@@ -622,3 +622,30 @@ from 1 to 9. One new slip: 3 lines in W dropped the first pipe but kept the mark
 ("red speaks to wolf red.suspicious=true | goes on"), giving fact-less nodes, one
 of which made a false fold. The repair now splits those. Fold precision in W, X is
 below U's; two runs are too few to blame the prompt.
+
+## 2026-12-07: myths as fixed points of retelling — pre-registration (before any data)
+
+Question (mine, not a taxonomy): is a tale what is left when a mind retells
+events many times? Iterated learning converges to the learner's prior (Griffiths
+& Kalish 2007), and folktales are what survived long human transmission chains.
+So tales should sit near the fixed point of retelling and records nobody retold
+should drift toward them. Transmitter here: the local 4B (thinking off,
+temperature 0.8), so the prior measured is the model's, learned from human text.
+
+Groups, 8 starts each, 150–350 words (`tools/myth_retell.js corpus`): T tales
+(aft.csv, one per ATU type), R Old Bailey trial accounts, D Pepys diary entries,
+Ts and Rs the same T and R with sentence order shuffled. Five generations, each
+written from the previous one only, same length asked, same neutral instruction
+for all ("an account", never "story").
+
+Predictions, fixed now:
+- **P1 stability:** per-generation drift (1 − content-word Jaccard of gen k and
+  k+1, mean over gens 2–5) is lower for T than for R and D.
+- **P2 repair:** retelling restores the original sentence order of Ts more than
+  of Rs (Kendall tau of gen-1 sentences aligned to the unshuffled original,
+  against the shuffled input's own tau).
+- **P3 convergence:** chains get more alike each other over generations (mean
+  between-chain Jaccard at gen 5 > gen 0), and R/D move toward T more than T
+  moves toward them.
+Any of the three can fail. Known confound for P1: the model may have read the
+tales (familiarity is not shape). Shrinking is not an effect: lengths are held.
