@@ -54,7 +54,11 @@ function shuffle(xs, rand) {
 }
 
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
-const clean = (s) => s.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+// Old Bailey text keeps a space before punctuation ("Mac Daniel , spinster ,"),
+// a leading case number ("2. (M.)") and asterisks; none of that may tell the
+// groups apart, so all of it goes.
+const clean = (s) => s.replace(/\[[^\]]*\]/g, " ").replace(/\*/g, " ").replace(/\s+/g, " ")
+  .replace(/\s+([,.;:!?)])/g, "$1").replace(/^\d+\.\s*(\([A-Z]\.\)\s*)?/, "").trim();
 
 // Sentences: a stop, then space, then something that can start one.
 function sentences(text) {
