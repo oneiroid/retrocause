@@ -765,3 +765,50 @@ this: it keeps its "I" and never opens with an introduction. So with the base
 transmitter, "form gathers" shrinks to: testimony turns into third-person report
 of anonymous people. That is what any retelling of testimony does; nothing here
 shows a tale shape beyond it.
+
+## 2026-12-08: myth retell, instruct run — the pre-registered test. Every prediction fails
+
+`Qwen3-4B-Instruct-2507-Q4_K_M` (downloaded for this; the Nemotron chat model is
+gone from the laptop), chat mode, the neutral instruction, temperature 0.8, 40
+chains × 5, 8 slots (16 ran out of KV memory), 18.8 min, 39 tok/s, all finish
+"stop". Lengths were asked to hold but fell about a third (T 263 → 176, R 257 → 170,
+D 219 → 149), alike across groups. File on the laptop:
+`experiments/myth_retell/chains_Qwen3-4B-Instruct-2507-Q4_K_M.jsonl`.
+
+| prediction | result | verdict |
+|---|---|---|
+| P1 T drifts least, gens 2–5 | T 0.285, R 0.262, D 0.299 (sd ~0.06, n 8) | fails (no difference; R lowest) |
+| P2 Ts order repaired more than Rs | gain Ts +0.18 (sd 0.28), Rs +0.38 (sd 0.43) | fails (if anything the reverse; trials carry dates) |
+| P3 chains converge; records move toward tales | T-T 0.043 → 0.044, T-R 0.038 → 0.022, R-R 0.119 → 0.098 | fails |
+| P4 R, D close half the shape gap | S1 and S2 do not move at all for R or D; only S4 for R | fails |
+| P5 drift along records → tales | cosine T +0.08, R +0.51, D −0.11 | fails |
+
+The instruct model keeps a trial a trial and a diary a diary: a randomly drawn
+trial (Mary Newton, buckles, acquitted) comes through five tellings nearly
+intact. Its one shape change is the one both transmitters make: witness
+testimony ("I am a taylor") becomes third-person report (R third-person share
+0.57 → 0.96). The P(tale) rise for R (0.17 → 0.32) is that alone.
+
+What it does to tales (one randomly drawn chain, read after the numbers): it
+keeps the plot's surface and loses its logic. In ATU 366 (the liver stolen from
+a hanged man, the dead man comes for it) the theft from the gallows drops out
+by gen 5, the wife "ate a piece of her own liver", and the model adds its own
+closing reading: "The story ends in silence: the truth swallowed by fear, by
+lies, and by what was done in the name of survival." Bartlett's English subjects
+did the same to "The War of the Ghosts": they rationalised what their schema
+had no place for. Here the schema is a summariser's.
+
+**Reading.** Across three runs and two transmitters, no prediction of "a tale is
+a fixed point of retelling" holds. Tales are not more stable, not easier to put
+back in order, and records do not drift toward them. What retelling does, with
+either model, is local and generic: testimony loses its "I", and (base model
+only) particulars wash out. The fixed point is the transmitter's own genre, a
+summary for the instruct model, and tales are not near it. So "survived
+retelling" cannot be what makes a tale, or not retelling of this kind: one
+mind, one prior, mutation without selection. Human tales also went through
+selection, by listeners choosing what to tell again, and a chain with no
+listener has none. That is the next thing worth testing, not a rescue of this
+result.
+
+Caveats: n = 8 per group; one random seed per chain; 4B models; the instruct
+model's lengths fell a third; S1–S5 were designed after reading base run 1.
