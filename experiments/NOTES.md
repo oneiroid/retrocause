@@ -840,3 +840,27 @@ so said here): recall of each original by the gists and expansions of the
 *other* texts of its group. Tales share generic words (farmer, king, field) that
 any tale's expansion hits; if strangers gain as much, the effect is vocabulary,
 not reconstruction. Result below.
+
+| group | own gain | strangers' gain | specific gain |
+|---|---|---|---|
+| T | 0.057 | 0.056 | 0.001 |
+| R | 0.034 | 0.043 | −0.009 |
+| D | 0.033 | 0.044 | −0.011 |
+
+Specific gain T − R +0.010 (p 0.33), T − D +0.012 (p 0.24). **The null takes R1
+away.** An expansion written from some *other* tale's gist recovers as many of a
+tale's words as one written from its own gist. What the model rebuilds beyond
+the gist is the genre, the same for every tale, and nothing of the particular
+tale; the same holds for trials and diaries. Tales' genre is a little richer in
+shared words (strangers' gain 0.056 against 0.043–0.044), and that is all R1 saw.
+Read by eye (three random items): the gist keeps the last and strongest episode
+and drops the repeated ones (the Bogie's tops-or-bottoms rounds go, the mowing
+match stays); the expansion invents names, witnesses and a closing moral for
+every group alike.
+
+**Where the myth track stands, 2026-12-08.** Four tests, two transmitters, one
+question (is a tale what retelling leaves): P1–P5 fail, R1 passes and dissolves
+under its control. With 4B models and word-level measures, tales look like any
+other text that a model compresses and refills: the refill is the model's genre,
+not the tale's structure. Untested: selection by listeners, larger or
+different-family transmitters, and any measure of structure better than words.
