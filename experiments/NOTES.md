@@ -832,3 +832,11 @@ words by the expansion minus recall by the gist: what was rebuilt, not carried.
 each. Known confound: the model may have read some tales (familiarity would
 raise T's gain for the wrong reason); aft's tales are mostly obscure local
 variants, which limits but does not remove it.
+
+**Result, R1.** 90 texts, 11.7 min. Gain T 0.057, R 0.034, D 0.033; T − R +0.023
+(p 0.030), T − D +0.024 (p 0.015). **R1 passes**, narrowly. Before reading
+anything into it, one control that can only take it away (added after the pass,
+so said here): recall of each original by the gists and expansions of the
+*other* texts of its group. Tales share generic words (farmer, king, field) that
+any tale's expansion hits; if strangers gain as much, the effect is vocabulary,
+not reconstruction. Result below.

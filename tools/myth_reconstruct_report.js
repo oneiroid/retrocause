@@ -12,6 +12,11 @@
 //   recall(x)  share of the original's words that x contains
 //   gain       recall(expansion) − recall(gist): rebuilt from structure, not carried
 //   precision  share of the expansion's words found in the original
+// Null (added 2026-12-08 after R1 passed, as a control that can only remove it):
+// the same recalls by gists and expansions of the *other* texts of the same
+// group. Tales share generic words (farmer, king, field) that any tale's
+// expansion would hit; a stranger's recall measures that. Specific gain =
+// (own expansion − strangers' expansions) − (own gist − strangers' gists).
 
 "use strict";
 
@@ -59,13 +64,17 @@ function main() {
   const pool = new Map(read("pool.jsonl").map((p) => [p.id, p]));
   const rows = read(file);
   const by = { T: [], R: [], D: [] };
-  for (const r of rows) {
+  const prepared = rows.map((r) => { const drop = namesOf(pool.get(r.id).text); return { r, drop, ref: bag(pool.get(r.id).text, drop) }; });
+  for (const { r, drop, ref: ref0 } of prepared) {
     const orig = pool.get(r.id).text;
     const drop = namesOf(orig);
     const ref = bag(orig, drop), gist = bag(r.gist, drop), exp = bag(r.expansion, drop);
     const rg = recall(gist, ref), re = recall(exp, ref);
     const prec = exp.size ? [...exp].filter((w) => ref.has(w)).length / exp.size : 0;
-    by[r.group].push({ id: r.id, rg, re, gain: re - rg, prec, words: r.words, expWords: r.expansion.split(/\s+/).length });
+    const others = prepared.filter((q) => q.r.group === r.group && q.r.id !== r.id);
+    const rgN = mean(others.map((q) => recall(bag(q.r.gist, drop), ref0)));
+    const reN = mean(others.map((q) => recall(bag(q.r.expansion, drop), ref0)));
+    by[r.group].push({ id: r.id, rg, re, gain: re - rg, prec, rgN, reN, specific: (re - reN) - (rg - rgN), words: r.words, expWords: r.expansion.split(/\s+/).length });
   }
   console.log(`# Reconstruction report: ${file}, ${rows.length} texts\n`);
   console.log("| group | n | words | expansion words | gist recall | expansion recall | gain | precision |\n|---|---|---|---|---|---|---|---|");
@@ -83,6 +92,17 @@ function main() {
     console.log(`- T − ${g}: ${d >= 0 ? "+" : ""}${f3(d)}, p ${p.toFixed(4)}`);
   }
   console.log(`\nR1 ${pass ? "PASS" : "FAIL"}`);
+  console.log("\n## Null: the same recalls by strangers (other texts of the same group)\n");
+  console.log("| group | stranger gist recall | stranger expansion recall | stranger gain | specific gain |\n|---|---|---|---|---|");
+  for (const g of ["T", "R", "D"]) {
+    const x = by[g];
+    console.log(`| ${g} | ${f3(mean(x.map((v) => v.rgN)))} | ${f3(mean(x.map((v) => v.reN)))} | ${f3(mean(x.map((v) => v.reN - v.rgN)))} | ${f3(mean(x.map((v) => v.specific)))} |`);
+  }
+  console.log("\nSpecific gain, T against each record group:\n");
+  for (const g of ["R", "D"]) {
+    const a = by.T.map((v) => v.specific), b = by[g].map((v) => v.specific);
+    console.log(`- T − ${g}: ${mean(a) - mean(b) >= 0 ? "+" : ""}${f3(mean(a) - mean(b))}, p ${perm(a, b).toFixed(4)}`);
+  }
 }
 
 if (require.main === module) main();
