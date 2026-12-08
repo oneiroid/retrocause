@@ -812,3 +812,23 @@ result.
 
 Caveats: n = 8 per group; one random seed per chain; 4B models; the instruct
 model's lengths fell a third; S1–S5 were designed after reading base run 1.
+
+## 2026-12-08: reconstruction from a gist — pre-registration (before any data)
+
+Retelling by one model failed to single tales out. A different reading of
+"retellable": memory keeps a gist and rebuilds the rest (Bartlett), so a text
+survives retelling if what the gist leaves out can be rebuilt from it. One step,
+no chains, so n can be larger: 30 pool texts per group not used as chain starts
+(tales one per ATU type), `tools/myth_retell.js reconstruct`, instruct 4B,
+temperature 0.8. Call 1 writes what one would remember a month later (≤ 3
+sentences, ~40 words); call 2 tells the account in full, at the original's
+length, from that gist alone.
+
+`tools/myth_reconstruct_report.js`: content words minus names (anything the
+original capitalises mid-sentence) and digits. Gain = recall of the original's
+words by the expansion minus recall by the gist: what was rebuilt, not carried.
+
+**R1:** mean gain is higher for T than for R and for D, permutation p < 0.05
+each. Known confound: the model may have read some tales (familiarity would
+raise T's gain for the wrong reason); aft's tales are mostly obscure local
+variants, which limits but does not remove it.

@@ -19,6 +19,11 @@
 //       --hold (with --complete): end of text and newlines are banned, so every
 //       telling runs to about the start's length and is cut at its last full
 //       sentence; --groups T,R,D runs only those groups.
+//   node tools/myth_retell.js reconstruct [--out …] [--n 30] [--seed 2]
+//       Bartlett's reconstructive memory in two calls: each of --n pool texts per
+//       group (not chain starts) is cut to what one would remember a month later
+//       (≤ 3 sentences), then told again in full from that gist alone, into
+//       <out>/reconstruct_<model>.jsonl.
 //
 // Model: whatever llama-server serves at LLAMA_URL (tools/serve_model.sh).
 
@@ -263,12 +268,54 @@ async function chains(o) {
   console.log(`done: ${file}`);
 }
 
+const GIST = "Read the account. Write down, in at most three short sentences (about 40 words in all), what you would still remember of it a month from now. Write only that.";
+const EXPAND = "Below is all that someone still remembers of an account they heard a month ago. Tell the account in full, in about {{n}} words, filling it out as it most likely went. Write only the account: no title, no comment.";
+
+async function reconstruct(o) {
+  const { createClient } = require(path.join(REPO, "llm_client.js"));
+  const client = createClient();
+  const props = await client.props().catch(() => ({}));
+  const model = (o.model || path.basename(props.model_path || "model").replace(/\.gguf$/, "")).replace(/[^\w.-]/g, "_");
+  const rand = mulberry32(Number(o.seed || 2));
+  const used = new Set(fs.readFileSync(path.join(o.out, "starts.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l).id));
+  const pool = fs.readFileSync(path.join(o.out, "pool.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((x) => !used.has(x.id));
+  const n = Number(o.n || 30);
+  const items = [];
+  for (const g of ["T", "R", "D"]) {
+    const seen = new Set();
+    items.push(...shuffle(pool.filter((x) => x.group === g), rand).filter((x) => g !== "T" || (!seen.has(x.atu) && seen.add(x.atu))).slice(0, n));
+  }
+  const file = path.join(o.out, `reconstruct_${model}.jsonl`);
+  const done = new Set(fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l).id) : []);
+  const temp = Number(o.temp || 0.8), conc = Number(o.conc || 8);
+  let k = done.size, tokens = 0;
+  const t0 = Date.now();
+  console.log(`${model}: ${items.length} texts (${n} per group), ${done.size} already done`);
+  const queue = items.filter((x) => !done.has(x.id));
+  await Promise.all(Array.from({ length: conc }, async () => {
+    while (queue.length) {
+      const x = queue.shift();
+      const w = words(x.text);
+      const g1 = await client.chat({ system: GIST, user: x.text, maxTokens: 120, temperature: temp });
+      const gist = g1.content.trim();
+      const g2 = await client.chat({ system: EXPAND.replace("{{n}}", String(w)), user: gist, maxTokens: Math.round(w * 2.5) + 60, temperature: temp });
+      const rec = { id: x.id, group: x.group, words: w, gist, expansion: g2.content.trim(), finish: g2.finishReason, model };
+      fs.appendFileSync(file, JSON.stringify(rec) + "\n");
+      k++; tokens += g1.tokens + g2.tokens;
+      const s = (Date.now() - t0) / 1000;
+      console.log(`[${k}/${items.length}] ${x.id.slice(0, 40)}: gist ${words(gist)} → ${words(rec.expansion)} words | ${(tokens / s).toFixed(0)} tok/s, ${s.toFixed(0)} s`);
+    }
+  }));
+  console.log(`done: ${file}`);
+}
+
 async function main() {
   const o = args(process.argv.slice(2));
   o.out = path.resolve(o.out || path.join(REPO, "experiments", "myth_retell"));
   fs.mkdirSync(o.out, { recursive: true });
   if (o._[0] === "corpus") return corpus(o);
   if (o._[0] === "chains") return chains(o);
+  if (o._[0] === "reconstruct") return reconstruct(o);
   console.error("usage: node tools/myth_retell.js corpus|chains [--out dir]");
   process.exit(2);
 }
