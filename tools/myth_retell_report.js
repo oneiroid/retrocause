@@ -182,7 +182,7 @@ function main() {
       res.push({ id: s.id, input: inTau, gen1: kendall(g1), aligned: g1.length, of: orig.length });
     }
     const gain = res.map((r) => r.gen1 - r.input).filter(Number.isFinite);
-    out.P2[g] = { input: mean(res.map((r) => r.input)), gen1: mean(res.map((r) => r.gen1)), gain: mean(gain), sd: sd(gain), aligned: mean(res.map((r) => r.aligned / r.of)), res };
+    out.P2[g] = { input: meanOk(res.map((r) => r.input)), gen1: meanOk(res.map((r) => r.gen1)), gain: mean(gain), sd: sd(gain), aligned: mean(res.map((r) => r.aligned / r.of)), res };
     console.log(`- ${g}: input tau ${f2(out.P2[g].input)}, gen-1 tau ${f2(out.P2[g].gen1)}, gain ${f2(out.P2[g].gain)} (sd ${f2(out.P2[g].sd)}), sentences aligned ${(100 * out.P2[g].aligned).toFixed(0)}%`);
   }
 
@@ -257,16 +257,34 @@ function main() {
     console.log(`| ${g} | ` + SHAPES.map((k) => `${f2(shapeRow[g][k][0])} → ${f2(shapeRow[g][k][G])}`).join(" | ") + " |");
   }
   out.shapes.rows = shapeRow;
-  console.log("\nP4, share of the gen-0 gap to T closed by gen " + G + " (kept measures only):\n");
+  // The gap is the pool's (T mean − that record group's mean), not the 8 chain
+  // starts': on S3 the starts' gap is ~0.001 and the share explodes (fixed
+  // 2026-12-08 after the base run, before the instruct run).
+  console.log("\nP4, share of the pool gap to T closed from gen 0 to gen " + G + " (kept measures only):\n");
   const verdict = {};
   for (const g of ["R", "D"]) {
-    const fr = kept.map((k) => { const v = shapeRow[g][k], t0 = shapeRow.T[k][0]; return [k, (v[G] - v[0]) / (t0 - v[0])]; });
-    const tMove = kept.map((k) => { const v = shapeRow.T[k], g0 = shapeRow[g][k][0]; return Math.abs(v[G] - v[0]) / Math.abs(v[0] - g0); });
+    const pg = poolBy(g);
+    const gapOf = (k) => out.shapes[k].poolT - meanOk(pg.map((x) => x[k]));
+    const fr = kept.map((k) => { const v = shapeRow[g][k]; return [k, (v[G] - v[0]) / gapOf(k)]; });
+    const tMove = mean(kept.map((k) => Math.abs(shapeRow.T[k][G] - shapeRow.T[k][0]) / Math.abs(gapOf(k))));
     const n = fr.filter(([, x]) => x >= 0.5).length;
-    verdict[g] = { closed: Object.fromEntries(fr), tMove: mean(tMove), pass: n >= 3 && mean(tMove) < mean(fr.map(([, x]) => Math.abs(x))) };
-    console.log(`- ${g}: ` + fr.map(([k, x]) => `${k} ${f2(x)}`).join(", ") + ` | T moved ${f2(mean(tMove))} of the gap | ${n} of ${kept.length} ≥ 0.5 → ${verdict[g].pass ? "PASS" : "FAIL"}`);
+    verdict[g] = { closed: Object.fromEntries(fr), tMove, pass: n >= 3 && tMove < mean(fr.map(([, x]) => Math.abs(x))) };
+    console.log(`- ${g}: ` + fr.map(([k, x]) => `${k} ${f2(x)}`).join(", ") + ` | T moved ${f2(tMove)} of the gap | ${n} of ${kept.length} ≥ 0.5 → ${verdict[g].pass ? "PASS" : "FAIL"}`);
   }
   out.P4 = verdict;
+
+  // P5 direction (fixed 2026-12-08 after the base run, before the instruct run):
+  // in sd units of the pool, the cosine of each group's drift (gen 0 → G) over the
+  // kept shapes with the pool's direction from records to tales.
+  console.log("\nP5, cosine of drift with the pool's records → tales direction (kept shapes, pool sd units):\n");
+  const dirv = kept.map((k) => (out.shapes[k].poolT - out.shapes[k].poolRec) / out.shapes[k].sd);
+  const cos = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0) / Math.sqrt(a.reduce((s, x) => s + x * x, 0) * b.reduce((s, x) => s + x * x, 0));
+  out.P5 = {};
+  for (const g of ["T", "R", "D"]) {
+    const dv = kept.map((k) => (shapeRow[g][k][G] - shapeRow[g][k][0]) / out.shapes[k].sd);
+    out.P5[g] = { cos: cos(dv, dirv), length: Math.sqrt(dv.reduce((s, x) => s + x * x, 0)) };
+    console.log(`- ${g}: cosine ${f2(out.P5[g].cos)}, drift length ${f2(out.P5[g].length)} sd`);
+  }
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 }
 

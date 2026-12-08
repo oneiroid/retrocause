@@ -670,3 +670,56 @@ Prediction **P4**: over five generations R and D move toward T's gen-0 values on
 S1–S5 by at least half the gen-0 gap on three of the five, while T moves less
 than R and D. The gaps are first measured on the 1,900 pool originals (no chain
 data); a measure whose T–record gap is under its pool sd/2 is dropped as blind.
+
+## 2026-12-08: myth retell, first run — base-model transmitter (deviates from the pre-registration)
+
+The chat model (Nemotron E4B) is no longer on the laptop; only
+`qwen3-4b-base-Q5_K_M` and `qwen3-1.7b-base-Q8_0` are. The base 4B was run anyway
+as a second transmitter (its prior is human text with no instruct tuning):
+`chains --complete`, a plain-text frame ("Someone told me the account below. A
+week later I passed it on from memory…") and llama.cpp DRY over the whole context
+(multiplier 0.8, base 1.75, allowed length 3). Without DRY it copies (6-gram
+overlap with its input 1.00 on a trial, 0.52 on a tale). 6 slots, 10 min for 40×5,
+56 tok/s. Corpus: 322 tales, 180 trials, 1,397 diary entries; 6 of 16 R/Rs starts
+still carry "(M)", "++" or "*". The jsonl files stay on the laptop
+(`experiments/myth_retell/`, untracked).
+
+Two deviations break the pre-registration's conditions, so nothing here tests it:
+lengths are not held (T 263 → 102 words at gen 5, R 257 → 61, D 219 → 68), and
+DRY forbids repeating any run of more than 3 tokens, which falls hardest on what
+tales keep verbatim (formulae, refrains), so P1 is biased against T.
+
+| | result |
+|---|---|
+| P1 drift, mean gens 2–5 | T 0.486, R 0.450, D 0.518. T not the most stable: fails |
+| P2 order repair, gen-1 tau gain | Ts +0.26 (sd 0.40), Rs +0.20 (sd 0.64), 8 each: no difference |
+| P3 between-chain Jaccard 0 → 5 | falls in every pair (R-R 0.119 → 0.034): chains diverge in words: fails |
+| P(tale), surface classifier (92 % on held-out starts) | T 0.78 → 0.76, R 0.17 → 0.41, D 0.02 → 0.02 |
+
+R's rise in P(tale) is mostly first person going away (witness testimony told as
+report); the classifier's heaviest weight is first person (−1.99). D keeps its "I"
+(first-person words per 100, 7.3 → 13.6).
+
+Shapes (S1–S5 were written after reading this run, so this is not their test):
+pool gaps keep S1–S4, drop S5. Openings that introduce someone, at gen 0 → 5:
+T 0.63 → 0.88, R 0.00 → 0.38, D 0.00 → 0.00. Repetition: T 0.25 → 0.38, R 0 → 0.13,
+D 0 → 0.25. Read by eye: a newspaper report of the Wandering Jew ends as "There was
+a man with a black beard that lived in the city"; a theft trial grows a punishment
+arc the record lacks ("sentenced to pay £5, but he did not pay … 100 lashes. He
+refused the lashes. He received the lashes"); a Pepys entry becomes a run of
+failed visits ("I went to see Mr. Crew, but he was ill … I went to my father, but
+he could not help … could not sleep").
+
+**Reading, with its main doubt.** Words scatter while form gathers, and the tales
+move too, in the same direction as the records: if anything is a fixed point
+here it lies beyond the told tales, more schematic than they are. But every
+text lost 60–75 % of its length, and a 60-word text from a small model may just
+*be* "There was a man… then… then": schematization by compression, not by
+retelling. The instruct run, with length held, is the test.
+
+Changes fixed after this run and before the instruct run: P4's share is taken
+of the pool gap (the 8 starts' S3 gap was ~0.001 and the share exploded to 43),
+and **P5**: each group's drift over the kept shapes (pool sd units) has positive
+cosine with the pool's records → tales direction, for R and D, *and for T* (the
+attractor lies beyond the tales). P5 fails if T's cosine is ≤ 0 or either
+record group's is.

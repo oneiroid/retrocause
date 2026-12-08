@@ -15,6 +15,7 @@
 //   node tools/myth_retell.js chains  [--out …] [--gens 5] [--temp 0.8]
 //       retells every start --gens times, each generation from the last only,
 //       into <out>/chains_<model>.jsonl. Resumable: lines already there are kept.
+//       --complete: for a base model, a plain-text frame and DRY instead of chat.
 //
 // Model: whatever llama-server serves at LLAMA_URL (tools/serve_model.sh).
 
@@ -193,6 +194,27 @@ async function corpus(o) {
 // tales or records, so the model's own way of telling is what comes back.
 const SYSTEM = "You will be shown an account. Write it again in your own words, the way you would pass it on to someone who has not read it. Keep it about {{n}} words. Write only the account: no title, no comment.";
 
+// A base model has no instructions to follow, so it is shown a frame that a
+// retelling would follow in ordinary text. With the account in its context it
+// copies it (6-gram overlap 1.00 on a trial, 0.52 on a tale, probe 2026-12-08),
+// which is no memory at all; DRY over the whole context forbids repeating any
+// run longer than DRY_ALLOWED tokens, so it has to say it again. Side effects:
+// texts shrink by about 60 %, and DRY falls hardest on verbatim formulae.
+const FRAME = "Someone told me the account below. A week later I passed it on from memory, in my own words, to a friend who had never heard it. It came to about {{n}} words.\n\nWhat I was told:\n{{text}}\n\nWhat I told my friend, a week later:\n";
+const DRY = { dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 3, dry_penalty_last_n: -1 };
+
+async function complete({ prompt, maxTokens, temperature }) {
+  const url = (process.env.LLAMA_URL || "http://127.0.0.1:8080").replace(/\/$/, "");
+  const res = await fetch(`${url}/completion`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt, n_predict: maxTokens, temperature, stop: ["\n\n", "What I was told", "What I told"], cache_prompt: true, ...DRY }),
+  });
+  if (!res.ok) throw new Error(`/completion returned ${res.status}`);
+  const j = await res.json();
+  return { content: j.content, tokens: j.tokens_predicted, finishReason: j.stop_type || (j.stopped_limit ? "length" : "stop") };
+}
+
 async function chains(o) {
   const { createClient } = require(path.join(REPO, "llm_client.js"));
   const client = createClient();
@@ -213,9 +235,12 @@ async function chains(o) {
     for (let g = 1; g <= gens; g++) {
       const key = `${start.chain}#${g}`;
       if (done.has(key)) { text = done.get(key).text; continue; }
-      const res = await client.chat({ system: SYSTEM.replace("{{n}}", String(start.words)), user: text, maxTokens: Math.round(start.words * 2.5) + 60, temperature: temp });
+      const maxTokens = Math.round(start.words * 2.5) + 60;
+      const res = o.complete
+        ? await complete({ prompt: FRAME.replace("{{n}}", String(start.words)).replace("{{text}}", text), maxTokens, temperature: temp })
+        : await client.chat({ system: SYSTEM.replace("{{n}}", String(start.words)), user: text, maxTokens, temperature: temp });
       text = res.content.trim();
-      const rec = { chain: start.chain, group: start.group, gen: g, text, words: words(text), tokens: res.tokens, finish: res.finishReason, model };
+      const rec = { chain: start.chain, group: start.group, gen: g, text, words: words(text), tokens: res.tokens, finish: res.finishReason, model, mode: o.complete ? "complete+dry" : "chat" };
       fs.appendFileSync(file, JSON.stringify(rec) + "\n");
       finished++; tokens += res.tokens;
       const s = (Date.now() - t0) / 1000;
