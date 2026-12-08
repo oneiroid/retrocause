@@ -723,3 +723,12 @@ and **P5**: each group's drift over the kept shapes (pool sd units) has positive
 cosine with the pool's records → tales direction, for R and D, *and for T* (the
 attractor lies beyond the tales). P5 fails if T's cosine is ≤ 0 or either
 record group's is.
+
+### 2026-12-08: base run 2, length held (test of S1–S5, P4, P5 for the base transmitter)
+
+To answer the compression doubt without waiting for a new model: the same base
+4B, `--complete --hold`, end of text and newlines banned, about the start's
+length (1.35 tokens per start word, cut at the last full sentence); T, R and D
+only, 5 generations. Nothing of this run has been read; P4 and P5 as fixed above
+are its test. If S1/S2 gains vanish with length held, the base run's "form
+gathers" was compression.

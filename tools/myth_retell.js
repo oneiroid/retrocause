@@ -16,6 +16,9 @@
 //       retells every start --gens times, each generation from the last only,
 //       into <out>/chains_<model>.jsonl. Resumable: lines already there are kept.
 //       --complete: for a base model, a plain-text frame and DRY instead of chat.
+//       --hold (with --complete): end of text and newlines are banned, so every
+//       telling runs to about the start's length and is cut at its last full
+//       sentence; --groups T,R,D runs only those groups.
 //
 // Model: whatever llama-server serves at LLAMA_URL (tools/serve_model.sh).
 
@@ -203,16 +206,23 @@ const SYSTEM = "You will be shown an account. Write it again in your own words, 
 const FRAME = "Someone told me the account below. A week later I passed it on from memory, in my own words, to a friend who had never heard it. It came to about {{n}} words.\n\nWhat I was told:\n{{text}}\n\nWhat I told my friend, a week later:\n";
 const DRY = { dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 3, dry_penalty_last_n: -1 };
 
-async function complete({ prompt, maxTokens, temperature }) {
+// Token ids that end a telling early, banned under --hold (MYTH_BAN, comma-separated).
+const BAN = (process.env.MYTH_BAN || "").split(",").filter(Boolean).map((t) => [Number(t), false]);
+
+async function complete({ prompt, maxTokens, temperature, hold }) {
   const url = (process.env.LLAMA_URL || "http://127.0.0.1:8080").replace(/\/$/, "");
   const res = await fetch(`${url}/completion`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ prompt, n_predict: maxTokens, temperature, stop: ["\n\n", "What I was told", "What I told"], cache_prompt: true, ...DRY }),
+    body: JSON.stringify(hold
+      ? { prompt, n_predict: maxTokens, temperature, ignore_eos: true, logit_bias: BAN, stop: ["What I was told", "What I told"], cache_prompt: true, ...DRY }
+      : { prompt, n_predict: maxTokens, temperature, stop: ["\n\n", "What I was told", "What I told"], cache_prompt: true, ...DRY }),
   });
   if (!res.ok) throw new Error(`/completion returned ${res.status}`);
   const j = await res.json();
-  return { content: j.content, tokens: j.tokens_predicted, finishReason: j.stop_type || (j.stopped_limit ? "length" : "stop") };
+  let content = j.content;
+  if (hold) { const m = content.match(/^[\s\S]*[.!?]["'”’)]?/); if (m) content = m[0]; }
+  return { content, tokens: j.tokens_predicted, finishReason: j.stop_type || (j.stopped_limit ? "length" : "stop") };
 }
 
 async function chains(o) {
@@ -220,7 +230,8 @@ async function chains(o) {
   const client = createClient();
   const props = await client.props().catch(() => ({}));
   const model = (o.model || path.basename(props.model_path || "model").replace(/\.gguf$/, "")).replace(/[^\w.-]/g, "_");
-  const starts = fs.readFileSync(path.join(o.out, "starts.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const only = o.groups ? new Set(String(o.groups).split(",")) : null;
+  const starts = fs.readFileSync(path.join(o.out, "starts.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((x) => !only || only.has(x.group));
   const file = path.join(o.out, `chains_${model}.jsonl`);
   const done = new Map();
   if (fs.existsSync(file)) for (const l of fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean)) { const r = JSON.parse(l); done.set(`${r.chain}#${r.gen}`, r); }
@@ -235,12 +246,12 @@ async function chains(o) {
     for (let g = 1; g <= gens; g++) {
       const key = `${start.chain}#${g}`;
       if (done.has(key)) { text = done.get(key).text; continue; }
-      const maxTokens = Math.round(start.words * 2.5) + 60;
+      const maxTokens = o.hold ? Math.round(start.words * 1.35) : Math.round(start.words * 2.5) + 60;
       const res = o.complete
-        ? await complete({ prompt: FRAME.replace("{{n}}", String(start.words)).replace("{{text}}", text), maxTokens, temperature: temp })
+        ? await complete({ prompt: FRAME.replace("{{n}}", String(start.words)).replace("{{text}}", text), maxTokens, temperature: temp, hold: !!o.hold })
         : await client.chat({ system: SYSTEM.replace("{{n}}", String(start.words)), user: text, maxTokens, temperature: temp });
       text = res.content.trim();
-      const rec = { chain: start.chain, group: start.group, gen: g, text, words: words(text), tokens: res.tokens, finish: res.finishReason, model, mode: o.complete ? "complete+dry" : "chat" };
+      const rec = { chain: start.chain, group: start.group, gen: g, text, words: words(text), tokens: res.tokens, finish: res.finishReason, model, mode: o.complete ? (o.hold ? "complete+dry+hold" : "complete+dry") : "chat" };
       fs.appendFileSync(file, JSON.stringify(rec) + "\n");
       finished++; tokens += res.tokens;
       const s = (Date.now() - t0) / 1000;
