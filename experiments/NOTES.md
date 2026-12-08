@@ -732,3 +732,36 @@ length (1.35 tokens per start word, cut at the last full sentence); T, R and D
 only, 5 generations. Nothing of this run has been read; P4 and P5 as fixed above
 are its test. If S1/S2 gains vanish with length held, the base run's "form
 gathers" was compression.
+
+**Result, base run 2 (length held).** Ban list had to be every vocabulary token
+containing a newline (2,179 ids; "\n" and "\n\n" alone leaked through merged
+tokens such as ".\n\n"). 24 × 5 in 11.7 min, 45 tok/s. Lengths held: T 263 → 276,
+R 257 → 293, D 219 → 224. In the gen-1 check one of two tellings was not a
+retelling (the model talked about the story's source, inventing a Kipling citation).
+
+| | T | R | D |
+|---|---|---|---|
+| P1 drift gens 2–5 | 0.538 | 0.505 | 0.591 |
+| S1 intro opening, gen 0 → 5 | 0.63 → 0.63 | 0.00 → 0.38 | 0.00 → 0.00 |
+| S2 repeated sentence opening | 0.25 → 1.00 | 0.00 → 0.88 | 0.00 → 0.75 |
+| S3 ring | 0.005 → −0.138 | 0.006 → −0.092 | −0.017 → −0.150 |
+| S4 third person | 0.72 → 0.68 | 0.57 → 0.82 | 0.34 → 0.33 |
+| names per 100 words | 4.8 → 4.2 | 10.0 → 3.5 | 3.8 → 2.9 |
+| numbers per 100 words | 1.7 → 0.1 | 4.2 → 0.6 | 0.3 → 0.9 |
+| P(tale) | 0.78 → 0.75 | 0.17 → 0.60 | 0.02 → 0.08 |
+
+P1 fails again (T not most stable). **P4 fails** for R (3 of 4 measures close half
+the gap, but T moves more than R does) and D (1 of 4). **P5 fails**: cosine T −0.09,
+R +0.29, D −0.07. Both are swamped by two measures that move in every group alike:
+S2 climbs to 0.75–1.00 everywhere (a long base-model telling falls into "He said …
+They asked …" runs: degeneration, not tale form), and S3 falls by ~5 pool sd
+everywhere (its pool sd is 0.028, so any drift of the last sentence away from the
+first looks huge). Neither separates tales from records under retelling.
+
+What survives the length hold: trial accounts lose their particulars (names
+10.0 → 3.5, numbers 4.2 → 0.6, to about the tales' level) and their first person,
+and 3 of 8 open by introducing someone, as in run 1. The diary does none of
+this: it keeps its "I" and never opens with an introduction. So with the base
+transmitter, "form gathers" shrinks to: testimony turns into third-person report
+of anonymous people. That is what any retelling of testimony does; nothing here
+shows a tale shape beyond it.
