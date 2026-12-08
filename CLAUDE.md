@@ -94,6 +94,7 @@ side. See `CONCEPT.md` §"What each layer commits to".
 | `tools/rollout_report.js` | `node tools/rollout_report.js runs/<runId>`: a rollout run as markdown (counters, pull, every rejoin with its run, every telling) |
 | `tools/words_null.js` | Does `words` beat chance: fold rates of lookalikes, of the same pairs with shuffled next events, and of pairs whose facts differ; no model |
 | `tools/words_offline.js` | Which further folds mode `words` would make in a finished run under looser facts prefilters; no model |
+| `tools/myth_retell.js`, `myth_retell_report.js` | Myth track: transmission chains (iterated retelling) of folktales, Old Bailey trials and Pepys's diary by a local model, and their report (drift, order repair, convergence, shape measures). Results in `experiments/NOTES.md` from 2026-12-07; data stays on the laptop |
 | `tools/serve_model.sh` | Starts `llama-server` with the grower's flags (16 slots, shared context) |
 | `tools/lab.sh`, `run.sh` | One command for the model server, the bridge and the page |
 | `experiments/NOTES.md` | Running log: every config that produced a number. `ARCHIVE_base_models.md` holds the base-model era |

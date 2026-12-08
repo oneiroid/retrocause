@@ -622,3 +622,245 @@ from 1 to 9. One new slip: 3 lines in W dropped the first pipe but kept the mark
 ("red speaks to wolf red.suspicious=true | goes on"), giving fact-less nodes, one
 of which made a false fold. The repair now splits those. Fold precision in W, X is
 below U's; two runs are too few to blame the prompt.
+
+## 2026-12-07: myths as fixed points of retelling — pre-registration (before any data)
+
+Question (mine, not a taxonomy): is a tale what is left when a mind retells
+events many times? Iterated learning converges to the learner's prior (Griffiths
+& Kalish 2007), and folktales are what survived long human transmission chains.
+So tales should sit near the fixed point of retelling and records nobody retold
+should drift toward them. Transmitter here: the local 4B (thinking off,
+temperature 0.8), so the prior measured is the model's, learned from human text.
+
+Groups, 8 starts each, 150–350 words (`tools/myth_retell.js corpus`): T tales
+(aft.csv, one per ATU type), R Old Bailey trial accounts, D Pepys diary entries,
+Ts and Rs the same T and R with sentence order shuffled. Five generations, each
+written from the previous one only, same length asked, same neutral instruction
+for all ("an account", never "story").
+
+Predictions, fixed now:
+- **P1 stability:** per-generation drift (1 − content-word Jaccard of gen k and
+  k+1, mean over gens 2–5) is lower for T than for R and D.
+- **P2 repair:** retelling restores the original sentence order of Ts more than
+  of Rs (Kendall tau of gen-1 sentences aligned to the unshuffled original,
+  against the shuffled input's own tau).
+- **P3 convergence:** chains get more alike each other over generations (mean
+  between-chain Jaccard at gen 5 > gen 0), and R/D move toward T more than T
+  moves toward them.
+Any of the three can fail. Known confound for P1: the model may have read the
+tales (familiarity is not shape). Shrinking is not an effect: lengths are held.
+
+### 2026-12-08: shape measures, fixed before the instruct-model run
+
+The base-model run (below, once its file lands) was read by eye before any
+shape measure existed, so it cannot test one. Fixed now, before the
+Qwen3-4B-Instruct chains exist; computed by `tools/myth_retell_report.js`:
+
+- **S1 introduction opening:** the first sentence brings someone on with an
+  indefinite or formula opening (`there was/lived`, `once`, `long ago`, or the
+  text opens with `A`/`An` + noun). Share of texts.
+- **S2 repetition:** some sentence opening (first two words, lowercased) is
+  shared by ≥ 3 sentences of the text. Share of texts.
+- **S3 ring:** content-word Jaccard of the last sentence with the first, minus
+  its mean with the middle sentences. Above 0: the ending returns to the start.
+- **S4 third person:** third-person over first- plus third-person pronouns.
+- **S5 particulars:** numbers, dates and capitalised names per 100 words.
+
+Prediction **P4**: over five generations R and D move toward T's gen-0 values on
+S1–S5 by at least half the gen-0 gap on three of the five, while T moves less
+than R and D. The gaps are first measured on the 1,900 pool originals (no chain
+data); a measure whose T–record gap is under its pool sd/2 is dropped as blind.
+
+## 2026-12-08: myth retell, first run — base-model transmitter (deviates from the pre-registration)
+
+The chat model (Nemotron E4B) is no longer on the laptop; only
+`qwen3-4b-base-Q5_K_M` and `qwen3-1.7b-base-Q8_0` are. The base 4B was run anyway
+as a second transmitter (its prior is human text with no instruct tuning):
+`chains --complete`, a plain-text frame ("Someone told me the account below. A
+week later I passed it on from memory…") and llama.cpp DRY over the whole context
+(multiplier 0.8, base 1.75, allowed length 3). Without DRY it copies (6-gram
+overlap with its input 1.00 on a trial, 0.52 on a tale). 6 slots, 10 min for 40×5,
+56 tok/s. Corpus: 322 tales, 180 trials, 1,397 diary entries; 6 of 16 R/Rs starts
+still carry "(M)", "++" or "*". The jsonl files stay on the laptop
+(`experiments/myth_retell/`, untracked).
+
+Two deviations break the pre-registration's conditions, so nothing here tests it:
+lengths are not held (T 263 → 102 words at gen 5, R 257 → 61, D 219 → 68), and
+DRY forbids repeating any run of more than 3 tokens, which falls hardest on what
+tales keep verbatim (formulae, refrains), so P1 is biased against T.
+
+| | result |
+|---|---|
+| P1 drift, mean gens 2–5 | T 0.486, R 0.450, D 0.518. T not the most stable: fails |
+| P2 order repair, gen-1 tau gain | Ts +0.26 (sd 0.40), Rs +0.20 (sd 0.64), 8 each: no difference |
+| P3 between-chain Jaccard 0 → 5 | falls in every pair (R-R 0.119 → 0.034): chains diverge in words: fails |
+| P(tale), surface classifier (92 % on held-out starts) | T 0.78 → 0.76, R 0.17 → 0.41, D 0.02 → 0.02 |
+
+R's rise in P(tale) is mostly first person going away (witness testimony told as
+report); the classifier's heaviest weight is first person (−1.99). D keeps its "I"
+(first-person words per 100, 7.3 → 13.6).
+
+Shapes (S1–S5 were written after reading this run, so this is not their test):
+pool gaps keep S1–S4, drop S5. Openings that introduce someone, at gen 0 → 5:
+T 0.63 → 0.88, R 0.00 → 0.38, D 0.00 → 0.00. Repetition: T 0.25 → 0.38, R 0 → 0.13,
+D 0 → 0.25. Read by eye: a newspaper report of the Wandering Jew ends as "There was
+a man with a black beard that lived in the city"; a theft trial grows a punishment
+arc the record lacks ("sentenced to pay £5, but he did not pay … 100 lashes. He
+refused the lashes. He received the lashes"); a Pepys entry becomes a run of
+failed visits ("I went to see Mr. Crew, but he was ill … I went to my father, but
+he could not help … could not sleep").
+
+**Reading, with its main doubt.** Words scatter while form gathers, and the tales
+move too, in the same direction as the records: if anything is a fixed point
+here it lies beyond the told tales, more schematic than they are. But every
+text lost 60–75 % of its length, and a 60-word text from a small model may just
+*be* "There was a man… then… then": schematization by compression, not by
+retelling. The instruct run, with length held, is the test.
+
+Changes fixed after this run and before the instruct run: P4's share is taken
+of the pool gap (the 8 starts' S3 gap was ~0.001 and the share exploded to 43),
+and **P5**: each group's drift over the kept shapes (pool sd units) has positive
+cosine with the pool's records → tales direction, for R and D, *and for T* (the
+attractor lies beyond the tales). P5 fails if T's cosine is ≤ 0 or either
+record group's is.
+
+### 2026-12-08: base run 2, length held (test of S1–S5, P4, P5 for the base transmitter)
+
+To answer the compression doubt without waiting for a new model: the same base
+4B, `--complete --hold`, end of text and newlines banned, about the start's
+length (1.35 tokens per start word, cut at the last full sentence); T, R and D
+only, 5 generations. Nothing of this run has been read; P4 and P5 as fixed above
+are its test. If S1/S2 gains vanish with length held, the base run's "form
+gathers" was compression.
+
+**Result, base run 2 (length held).** Ban list had to be every vocabulary token
+containing a newline (2,179 ids; "\n" and "\n\n" alone leaked through merged
+tokens such as ".\n\n"). 24 × 5 in 11.7 min, 45 tok/s. Lengths held: T 263 → 276,
+R 257 → 293, D 219 → 224. In the gen-1 check one of two tellings was not a
+retelling (the model talked about the story's source, inventing a Kipling citation).
+
+| | T | R | D |
+|---|---|---|---|
+| P1 drift gens 2–5 | 0.538 | 0.505 | 0.591 |
+| S1 intro opening, gen 0 → 5 | 0.63 → 0.63 | 0.00 → 0.38 | 0.00 → 0.00 |
+| S2 repeated sentence opening | 0.25 → 1.00 | 0.00 → 0.88 | 0.00 → 0.75 |
+| S3 ring | 0.005 → −0.138 | 0.006 → −0.092 | −0.017 → −0.150 |
+| S4 third person | 0.72 → 0.68 | 0.57 → 0.82 | 0.34 → 0.33 |
+| names per 100 words | 4.8 → 4.2 | 10.0 → 3.5 | 3.8 → 2.9 |
+| numbers per 100 words | 1.7 → 0.1 | 4.2 → 0.6 | 0.3 → 0.9 |
+| P(tale) | 0.78 → 0.75 | 0.17 → 0.60 | 0.02 → 0.08 |
+
+P1 fails again (T not most stable). **P4 fails** for R (3 of 4 measures close half
+the gap, but T moves more than R does) and D (1 of 4). **P5 fails**: cosine T −0.09,
+R +0.29, D −0.07. Both are swamped by two measures that move in every group alike:
+S2 climbs to 0.75–1.00 everywhere (a long base-model telling falls into "He said …
+They asked …" runs: degeneration, not tale form), and S3 falls by ~5 pool sd
+everywhere (its pool sd is 0.028, so any drift of the last sentence away from the
+first looks huge). Neither separates tales from records under retelling.
+
+What survives the length hold: trial accounts lose their particulars (names
+10.0 → 3.5, numbers 4.2 → 0.6, to about the tales' level) and their first person,
+and 3 of 8 open by introducing someone, as in run 1. The diary does none of
+this: it keeps its "I" and never opens with an introduction. So with the base
+transmitter, "form gathers" shrinks to: testimony turns into third-person report
+of anonymous people. That is what any retelling of testimony does; nothing here
+shows a tale shape beyond it.
+
+## 2026-12-08: myth retell, instruct run — the pre-registered test. Every prediction fails
+
+`Qwen3-4B-Instruct-2507-Q4_K_M` (downloaded for this; the Nemotron chat model is
+gone from the laptop), chat mode, the neutral instruction, temperature 0.8, 40
+chains × 5, 8 slots (16 ran out of KV memory), 18.8 min, 39 tok/s, all finish
+"stop". Lengths were asked to hold but fell about a third (T 263 → 176, R 257 → 170,
+D 219 → 149), alike across groups. File on the laptop:
+`experiments/myth_retell/chains_Qwen3-4B-Instruct-2507-Q4_K_M.jsonl`.
+
+| prediction | result | verdict |
+|---|---|---|
+| P1 T drifts least, gens 2–5 | T 0.285, R 0.262, D 0.299 (sd ~0.06, n 8) | fails (no difference; R lowest) |
+| P2 Ts order repaired more than Rs | gain Ts +0.18 (sd 0.28), Rs +0.38 (sd 0.43) | fails (if anything the reverse; trials carry dates) |
+| P3 chains converge; records move toward tales | T-T 0.043 → 0.044, T-R 0.038 → 0.022, R-R 0.119 → 0.098 | fails |
+| P4 R, D close half the shape gap | S1 and S2 do not move at all for R or D; only S4 for R | fails |
+| P5 drift along records → tales | cosine T +0.08, R +0.51, D −0.11 | fails |
+
+The instruct model keeps a trial a trial and a diary a diary: a randomly drawn
+trial (Mary Newton, buckles, acquitted) comes through five tellings nearly
+intact. Its one shape change is the one both transmitters make: witness
+testimony ("I am a taylor") becomes third-person report (R third-person share
+0.57 → 0.96). The P(tale) rise for R (0.17 → 0.32) is that alone.
+
+What it does to tales (one randomly drawn chain, read after the numbers): it
+keeps the plot's surface and loses its logic. In ATU 366 (the liver stolen from
+a hanged man, the dead man comes for it) the theft from the gallows drops out
+by gen 5, the wife "ate a piece of her own liver", and the model adds its own
+closing reading: "The story ends in silence: the truth swallowed by fear, by
+lies, and by what was done in the name of survival." Bartlett's English subjects
+did the same to "The War of the Ghosts": they rationalised what their schema
+had no place for. Here the schema is a summariser's.
+
+**Reading.** Across three runs and two transmitters, no prediction of "a tale is
+a fixed point of retelling" holds. Tales are not more stable, not easier to put
+back in order, and records do not drift toward them. What retelling does, with
+either model, is local and generic: testimony loses its "I", and (base model
+only) particulars wash out. The fixed point is the transmitter's own genre, a
+summary for the instruct model, and tales are not near it. So "survived
+retelling" cannot be what makes a tale, or not retelling of this kind: one
+mind, one prior, mutation without selection. Human tales also went through
+selection, by listeners choosing what to tell again, and a chain with no
+listener has none. That is the next thing worth testing, not a rescue of this
+result.
+
+Caveats: n = 8 per group; one random seed per chain; 4B models; the instruct
+model's lengths fell a third; S1–S5 were designed after reading base run 1.
+
+## 2026-12-08: reconstruction from a gist — pre-registration (before any data)
+
+Retelling by one model failed to single tales out. A different reading of
+"retellable": memory keeps a gist and rebuilds the rest (Bartlett), so a text
+survives retelling if what the gist leaves out can be rebuilt from it. One step,
+no chains, so n can be larger: 30 pool texts per group not used as chain starts
+(tales one per ATU type), `tools/myth_retell.js reconstruct`, instruct 4B,
+temperature 0.8. Call 1 writes what one would remember a month later (≤ 3
+sentences, ~40 words); call 2 tells the account in full, at the original's
+length, from that gist alone.
+
+`tools/myth_reconstruct_report.js`: content words minus names (anything the
+original capitalises mid-sentence) and digits. Gain = recall of the original's
+words by the expansion minus recall by the gist: what was rebuilt, not carried.
+
+**R1:** mean gain is higher for T than for R and for D, permutation p < 0.05
+each. Known confound: the model may have read some tales (familiarity would
+raise T's gain for the wrong reason); aft's tales are mostly obscure local
+variants, which limits but does not remove it.
+
+**Result, R1.** 90 texts, 11.7 min. Gain T 0.057, R 0.034, D 0.033; T − R +0.023
+(p 0.030), T − D +0.024 (p 0.015). **R1 passes**, narrowly. Before reading
+anything into it, one control that can only take it away (added after the pass,
+so said here): recall of each original by the gists and expansions of the
+*other* texts of its group. Tales share generic words (farmer, king, field) that
+any tale's expansion hits; if strangers gain as much, the effect is vocabulary,
+not reconstruction. Result below.
+
+| group | own gain | strangers' gain | specific gain |
+|---|---|---|---|
+| T | 0.057 | 0.056 | 0.001 |
+| R | 0.034 | 0.043 | −0.009 |
+| D | 0.033 | 0.044 | −0.011 |
+
+Specific gain T − R +0.010 (p 0.33), T − D +0.012 (p 0.24). **The null takes R1
+away.** An expansion written from some *other* tale's gist recovers as many of a
+tale's words as one written from its own gist. What the model rebuilds beyond
+the gist is the genre, the same for every tale, and nothing of the particular
+tale; the same holds for trials and diaries. Tales' genre is a little richer in
+shared words (strangers' gain 0.056 against 0.043–0.044), and that is all R1 saw.
+Read by eye (three random items): the gist keeps the last and strongest episode
+and drops the repeated ones (the Bogie's tops-or-bottoms rounds go, the mowing
+match stays); the expansion invents names, witnesses and a closing moral for
+every group alike.
+
+**Where the myth track stands, 2026-12-08.** Four tests, two transmitters, one
+question (is a tale what retelling leaves): P1–P5 fail, R1 passes and dissolves
+under its control. With 4B models and word-level measures, tales look like any
+other text that a model compresses and refills: the refill is the model's genre,
+not the tale's structure. Untested: selection by listeners, larger or
+different-family transmitters, and any measure of structure better than words.

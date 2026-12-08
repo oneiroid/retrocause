@@ -275,7 +275,14 @@ Shapes found only in human-made material, and in models trained on it,
 are imprints of the mind recipe.
 
 The claim is `open`: the app has no tale corpus and no extractor (open
-question 8). First steps, none built: embed tale types with local
+question 8).
+
+**Flag (2026-12-08, `experiments/NOTES.md`).** "What survival selects for is
+retellability" was tested in its simplest form and failed: in transmission
+chains by local 4B models (base and instruct), folktales were no more stable
+than Old Bailey trials or Pepys's diary, and the records did not drift toward
+tale shape. Retelling by one model is mutation without selection; whether
+selection by listeners is what shapes a tale is untested. First steps, none built: embed tale types with local
 models of increasing size and measure alignment with tale-type and
 Propp-function structure; seed the grower with tale types from several
 cultures and check whether grown convergence nodes fall on Propp
